@@ -25,9 +25,16 @@ accounts.ini
 
 # local agent state (local store MCP store)
 .claude/local store.db*
+.claude/settings.local.json
 
 # OS / editors
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+.claude/worktrees/
+
+# test / type-check output
+.coverage
+htmlcov/
+.mypy_cache/
