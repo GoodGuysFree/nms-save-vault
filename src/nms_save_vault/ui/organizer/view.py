@@ -138,6 +138,9 @@ class OrganizerView(ttk.Frame):
         self.on_last_change = on_last_change
         self.on_hint = on_hint
         self._deep_asked: dict[str, float] = {}     # version -> when its deep read was asked
+        # What recovery settled by itself, taken in the worker and said on the Tk thread
+        # when the scan or the Recovery look ends, whichever way (SV review 4).
+        self._unsaid: list[str] = []
         self.move_dialog: MoveDialog | None = None
         self.plan_dialog: PlanDialog | None = None
         self.log_window: OpsLogWindow | None = None
@@ -337,7 +340,9 @@ class OrganizerView(ttk.Frame):
     def _index_events(self, events: list) -> None:
         """Rows update in place as facts arrive; the facts sort re-sorts at most every 3 s."""
         for e in events:
-            if e.kind in ("deep-ready", "failed"):
+            if e.kind == "cleared" or (e.kind == "failed" and e.vid is None):
+                self._deep_asked.clear()        # the index stopped or emptied: none is coming
+            elif e.kind in ("deep-ready", "failed"):
                 self._deep_asked.pop(e.vid, None)
         kinds = {e.kind for e in events}
         if kinds & {"indexed", "failed", "stale", "warmed", "changes", "finished", "cleared"}:
@@ -403,10 +408,15 @@ class OrganizerView(ttk.Frame):
     def read_deep(self, head: str) -> None:
         service = self.facts
         if service is not None:
-            if service.deep(head) is None:      # read on the index's threads: it is waited for
+            # read on the index's threads: it is waited for, unless the index drops it (off)
+            if service.deep(head) is None and getattr(service, "active", True):
                 self._deep_asked[head] = time.monotonic()
-            self.worker.submit(lambda: service.request_deep(head),
-                               on_error=self._worker_error("Deeper detail"), low=True)
+            said = self._worker_error("Deeper detail")
+
+            def failed(error: BaseException) -> None:
+                self._deep_asked.pop(head, None)        # the job failed: nothing is coming
+                said(error)
+            self.worker.submit(lambda: service.request_deep(head), on_error=failed, low=True)
 
     def waiting_for_deep(self) -> bool:
         """Whether a deep read the owner asked for is still under way (the window's indicator
@@ -480,9 +490,12 @@ class OrganizerView(ttk.Frame):
             if not self._recovery_checked:
                 self._recovery_checked = True
                 out["recovery"] = pending_recovery(ctx)
-                out["settled"] = take_settled(ctx)     # ended or finished by itself: said
         except Exception:  # noqa: BLE001
             log.exception("the live operations' look-over failed")
+        try:            # every scan: recovery may have settled something since (a resolve)
+            self._unsaid.extend(take_settled(self.make_context(organizer)))
+        except Exception:  # noqa: BLE001
+            log.exception("what recovery settled could not be taken")
         try:
             if organizer.facts is not None and getattr(organizer.facts, "active", False):
                 organizer.facts.queue_refresh()      # only after a scan can bytes be opened
@@ -530,7 +543,17 @@ class OrganizerView(ttk.Frame):
         self._scan_over()
         self.alert("scan-failed", f"The organizer could not scan: {error}")
 
+    def _say_settled(self) -> None:
+        """Say what recovery settled by itself, once (GGF 2026-11-28: never in silence)."""
+        if not self._unsaid:
+            return
+        text = "\n\n".join(self._unsaid)
+        self._unsaid.clear()
+        self.after_idle(lambda: messagebox.showinfo(
+            "Interrupted operation", text, parent=self.winfo_toplevel()))
+
     def _scan_over(self) -> None:
+        self._say_settled()
         self.scanning = False
         self.scanned_at = time.monotonic()
         self.progress.stop()
@@ -785,6 +808,12 @@ class OrganizerView(ttk.Frame):
 
     # --- undo, the log, plans, recovery, steps (U16-U18) ----------------------------------------
 
+    def _recovery_look(self, ctx: OpContext) -> list:
+        """In the worker: the interrupted ops to decide on, and what the look settled."""
+        items = pending_recovery(ctx)
+        self._unsaid.extend(take_settled(ctx))
+        return items
+
     def _job(self, fn, *args):
         """``fn(ctx, *args)`` in the worker, with a fresh context."""
         organizer = self.organizer
@@ -859,9 +888,10 @@ class OrganizerView(ttk.Frame):
         if self.organizer is None:
             return None
         if items is None:
-            self.worker.submit(self._job(pending_recovery), on_done=self.open_recovery,
+            self.worker.submit(self._job(self._recovery_look), on_done=self.open_recovery,
                                on_error=self._worker_error("Recovery"))
             return None
+        self._say_settled()                 # what the look settled by itself, first
         if self.recovery_dialog is not None and self.recovery_dialog.winfo_exists():
             self.recovery_dialog.destroy()
         if not items:
@@ -955,9 +985,8 @@ class OrganizerView(ttk.Frame):
             else:
                 self.clear_alert("store-status")
         if extras.get("settled"):           # never in silence (GGF 2026-11-28)
-            text = "\n\n".join(extras["settled"])
-            self.after_idle(lambda: messagebox.showinfo(
-                "Interrupted operation", text, parent=self.winfo_toplevel()))
+            self._unsaid.extend(extras["settled"])
+            self._say_settled()
         if extras.get("recovery"):
             self.open_recovery(extras["recovery"])
 

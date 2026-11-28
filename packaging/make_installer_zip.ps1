@@ -12,7 +12,9 @@ NMSSaveVault\NMSSaveVault.exe straight from the extracted zip -- the normal way 
 it -- works without picking the app out of a pile of loose files. install.bat is then
 a single copy for anyone who wants shortcuts.
 
-If the app folder is missing it is built first via build_portable.ps1.
+The app folder is always built afresh first (build_portable.ps1), so the zip holds the code
+the kill tests passed with, never an older build left in dist. A -TestKit zip reuses dist
+when it has one.
 
 Usage:
     pwsh -ExecutionPolicy Bypass -File packaging\make_installer_zip.ps1
@@ -38,8 +40,9 @@ if ($TestKit) {
     if ($LASTEXITCODE -ne 0) { throw "The kill tests have not passed for this code (RELEASING.md step 2)." }
 }
 
-if (-not (Test-Path (Join-Path $appDir "NMSSaveVault.exe"))) {
-    Write-Host "==> Portable app not found; building it first"
+$haveApp = Test-Path (Join-Path $appDir "NMSSaveVault.exe")
+if (-not $TestKit -or -not $haveApp) {
+    Write-Host "==> Building the portable app from the code as it is now"
     & (Join-Path $pkgDir "build_portable.ps1")
 }
 

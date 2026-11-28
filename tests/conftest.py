@@ -138,6 +138,13 @@ def session_violations() -> list[str]:
 
 
 def pytest_sessionfinish(session, exitstatus):
+    """One hook, both jobs (a second ``def`` would replace the first: SV review 3): the write
+    guard's look at the whole session, then the release gate's stamp."""
+    _write_guard_finish(session)
+    _release_gate_finish(session, session.exitstatus)
+
+
+def _write_guard_finish(session):
     hits = session_violations()
     if hits:
         reporter = session.config.pluginmanager.get_plugin("terminalreporter")
@@ -679,9 +686,28 @@ def _build_app(gui, tmp_path):
 # --- the release gate: a whole kill-test run that passed is recorded (packaging/release_gate) ---
 
 
-def pytest_sessionfinish(session, exitstatus):
+def _load_gate():
+    import importlib.util
+    gate_path = Path(__file__).resolve().parent.parent / "packaging" / "release_gate.py"
+    spec = importlib.util.spec_from_file_location("release_gate", gate_path)
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    return gate
+
+
+_TESTED: list[str] = []         # the package's digest when this run began (SV review 5)
+
+
+def pytest_sessionstart(session):
+    config = session.config
+    if not hasattr(config, "workerinput") and             (config.option.markexpr or "").strip() == "killtest":
+        _TESTED[:] = [_load_gate().src_digest()]
+
+
+def _release_gate_finish(session, exitstatus):
     """``-m killtest`` over every case, all passed: write the stamp the release builds check.
-    A run narrowed by -k or to some of the tests records nothing."""
+    A run narrowed by -k or to some of the tests records nothing; nor does one during which
+    the package changed (what passed is then not what is on disk)."""
     config = session.config
     if hasattr(config, "workerinput") or exitstatus != 0:
         return
@@ -698,9 +724,6 @@ def pytest_sessionfinish(session, exitstatus):
     expected = 2 * len(test_kill_safety.CASES)
     if len(passed) < expected:
         return
-    import importlib.util
-    gate_path = Path(__file__).resolve().parent.parent / "packaging" / "release_gate.py"
-    spec = importlib.util.spec_from_file_location("release_gate", gate_path)
-    gate = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate)
-    gate.write_stamp(len(passed))
+    if not _TESTED:
+        return
+    _load_gate().write_stamp(len(passed), tested=_TESTED[0])

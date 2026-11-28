@@ -375,7 +375,26 @@ def build(target: Target) -> Path:
     return out
 
 
+def gate_problem() -> str | None:
+    """Why no release kit may be built now (packaging/release_gate.py), or None."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from release_gate import problem
+    return problem()
+
+
 def main(argv: list[str]) -> int:
+    """``[linux | macos | all] [--test-kit]``. The kill tests gate every release kit
+    (GGF 2026-11-28); ``--test-kit`` builds one only for testing by hand, and says so."""
+    argv = list(argv)
+    test_kit = "--test-kit" in argv
+    if test_kit:
+        argv.remove("--test-kit")
+        print("==> TEST KIT: the kill-test gate is skipped. Never release these kits.")
+    else:
+        why = gate_problem()
+        if why:
+            print(f"Refusing: {why}.", file=sys.stderr)
+            return 1
     which = argv[1] if len(argv) > 1 else "all"
     if which == "all":
         chosen = list(TARGETS.values())

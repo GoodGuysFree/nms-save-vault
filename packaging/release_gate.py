@@ -33,11 +33,17 @@ def src_digest(package: Path = PACKAGE) -> str:
     return h.hexdigest()
 
 
-def write_stamp(tests: int) -> None:
+def write_stamp(tests: int, *, tested: str | None = None) -> bool:
+    """Record the package as the kill tests passed with it. ``tested``: its digest when the run
+    began; the package changed during the run is not recorded (it was not what ran): False."""
+    now = src_digest()
+    if tested is not None and tested != now:
+        return False
     STAMP.parent.mkdir(parents=True, exist_ok=True)
-    STAMP.write_text(json.dumps({"src": src_digest(), "tests": tests,
+    STAMP.write_text(json.dumps({"src": now, "tests": tests,
                                  "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}),
                      encoding="utf-8")
+    return True
 
 
 def problem() -> str | None:

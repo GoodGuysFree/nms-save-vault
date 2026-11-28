@@ -1531,8 +1531,14 @@ class App(tk.Tk):
             for source in new:
                 self.state.upsert(source)
             self._save_state_quietly()
+            if self.active_source_id is None:   # as Rescan does: the first one to write to
+                writable = self._writable_sources()
+                if writable:
+                    self.active_source_id = writable[0].id
+                    self.live_dir = Path(writable[0].path)
             self.refresh()
             self.organizer_view.sources_changed()
+            self.organizer_view.rescan()        # shows at once, whatever the backup does
             self._back_up_new_folders({Path(s.path): _source_caption(s) for s in new})
         else:
             self.state.ui[DECLINED_LIVE_KEY] = sorted(declined | {s.id for s in new})
