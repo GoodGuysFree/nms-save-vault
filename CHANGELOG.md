@@ -7,6 +7,16 @@ indented lines under a bullet add detail. Releases before 0.5.0 are in the READM
 
 ## Unreleased
 
+## 0.6.2 - 2026-11-28
+
+- Apps sharing the vault start faster.
+  The core tells from its journal alone whether a change was cut off
+  (`writes_open()`), so NMS Savecraft opens the vault only when there is one to
+  settle. Additive: the core's API version stays 1.
+- Fixed: Savecraft's changes were called moves.
+  What recovery says of a change NMS Savecraft made now names it as such, and its
+  start time reads as a plain local time.
+
 ## 0.6.1 - 2026-11-28
 
 - Apps sharing the vault can say what recovery did.
