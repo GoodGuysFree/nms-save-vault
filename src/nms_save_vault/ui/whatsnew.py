@@ -10,13 +10,13 @@ from __future__ import annotations
 #: Where state.json's ``ui`` preferences keep the last version whose notes were shown.
 SEEN_KEY = "whats_new_seen"
 
-NOTES_VERSION = "0.6.2"
+NOTES_VERSION = "0.6.3"
 
 #: The highlights, one short line each: word for word the top-level bullets of this version in
 #: CHANGELOG.md, which adds the detail (GGF 2026-11-26).
 NOTES = """\
-- Apps sharing the vault start faster.
-- Fixed: Savecraft's changes were called moves.
+- Hardening: safer recovery after a crash or power cut.
+- Fixed: issues found in a code review.
 """
 
 

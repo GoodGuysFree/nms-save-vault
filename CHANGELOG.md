@@ -2,10 +2,25 @@
 
 What changed in each release of NMS Save Vault. Each bullet is a highlight, word for word what
 the app shows the first time that version starts (Help > What's new in this version); the
-indented lines under a bullet add detail. Releases before 0.5.0 are in the README's
-[Version history](README.md#version-history).
+indented lines under a bullet add detail. Releases before 0.5.0 are in the
+[version history](docs/version-history.md).
 
 ## Unreleased
+
+## 0.6.3 - 2026-11-28
+
+- Hardening: safer recovery after a crash or power cut.
+  A restore cut off while it put the account data back is now always finished at the
+  next start, or offered for you to decide; it no longer blocked every later change to
+  that account without showing why. Recovery never overwrites account data the game
+  changed after the restore, never takes over a restore still running in another window
+  or app, and never removes a vault copy another program is still making. The command
+  line's whole-folder restore with the account data is protected the same way.
+- Fixed: issues found in a code review.
+  What recovery finished or ended by itself is always said, also after a later look. The
+  waiting pointer no longer stays on when a detail read is dropped. A save folder added at
+  startup shows in the Organizer at once. The release kits are always built from the code
+  the safety tests passed with.
 
 ## 0.6.2 - 2026-11-28
 

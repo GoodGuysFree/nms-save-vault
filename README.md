@@ -9,7 +9,7 @@ safely. It works with Steam, GOG and Xbox / Game Pass.
 
 ## Download
 
-**Windows:** download `NMSSaveVault-Setup-v0.6.2.zip` from the
+**Windows:** download `NMSSaveVault-Setup-v0.6.3.zip` from the
 [**latest release**](https://github.com/GoodGuysFree/nms-save-vault/releases/latest), extract
 it, and run **`NMSSaveVault.exe`** in the `NMSSaveVault` folder. Nothing is installed and you
 don't need Python. For Start Menu and Desktop shortcuts, run `install.bat` from the zip.
