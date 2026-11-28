@@ -13,6 +13,7 @@ import math
 import os
 import shutil
 import stat
+import sys
 import tempfile
 import threading
 import time
@@ -110,7 +111,50 @@ if os.name == "nt":
 else:
 
     def _process_names() -> list[str]:
-        raise OSError(errno.ENOSYS, "no game-process probe on this platform yet")
+        return _posix_process_names()
+
+
+#: Linux's process list (a constant, so the tests can give it one of their own).
+PROC_ROOT = Path("/proc")
+
+
+def _posix_process_names() -> list[str]:
+    """Off Windows: Linux reads :data:`PROC_ROOT` (GGF 2026-11-28: with no probe at all the
+    answer was always "cannot tell", and Savecraft stayed read-only with the game closed).
+    Other systems (macOS) raise OSError: cannot tell yet."""
+    if sys.platform.startswith("linux"):
+        return _proc_process_names(PROC_ROOT)
+    raise OSError(errno.ENOSYS, "no game-process probe on this platform yet")
+
+
+def _proc_process_names(root: Path) -> list[str]:
+    """Every process's name in a Linux ``/proc`` at ``root``: its ``comm`` (cut to 15
+    characters by the kernel) and the last part of its ``argv[0]``, split at ``/`` and at the
+    backslash (under Proton the game runs as ``NMS.exe``, often named by a Windows path). A
+    process that
+    ends during the scan, or that is another user's and cannot be read, is skipped: the game
+    is the user's own. A list that cannot be read at all, or lists no process, raises OSError:
+    cannot tell."""
+    entries = [e for e in os.listdir(root) if e.isdigit()]
+    if not entries:
+        raise OSError(errno.ENOENT, f"{root} lists no process")
+    names: list[str] = []
+    for pid in entries:
+        folder = Path(root) / pid
+        try:
+            comm = (folder / "comm").read_bytes().decode("utf-8", "replace").strip()
+        except OSError:                 # ended during the scan, or not ours to read
+            continue
+        if comm:
+            names.append(comm)
+        try:
+            argv0 = (folder / "cmdline").read_bytes().split(b"\x00", 1)[0]
+        except OSError:
+            continue
+        last = argv0.decode("utf-8", "replace").replace("\\", "/").rsplit("/", 1)[-1]
+        if last and last != comm:
+            names.append(last)
+    return names
 
 
 def sha256_file(path: str | Path, chunk: int = 1 << 20) -> str:
