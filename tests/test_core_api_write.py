@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -1360,5 +1361,56 @@ def test_what_recovery_settled_by_itself_is_said_once(world, monkeypatch):
     assert later.interrupted() == []                # settled by itself: nothing had changed
     (said,) = later.settled()
     assert "Nothing was changed" in said
+    # an edit Savecraft made is a change to a save, not "a move"; the time reads as a time
+    # (GGF's G62 test, 2026-11-28)
+    assert said.startswith("A change NMS Savecraft made to a save") and "move" not in said
+    assert re.search(r"\(started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\)", said), said
     assert later.settled() == []
     assert {n: (world.live / n).read_bytes() for n in before} == before
+
+
+# --- writes_open: a cheap look for a cut-off write before a session is opened ---------------
+# (Savecraft's start, GGF 2026-11-28: "There needs to be a way maybe from the journal to quickly
+# find out whether something was in the middle")
+
+
+def _vault_tree(world):
+    return tree_hash(world.vault_root)
+
+
+def test_no_write_open_says_so_and_changes_nothing(world):
+    _session(world)                                  # a vault the app has used
+    before = _vault_tree(world)
+    assert api.writes_open(world.vault_root) is False
+    assert _vault_tree(world) == before
+
+
+def test_a_cut_off_write_is_open_until_the_next_start_settles_it(world, monkeypatch):
+    session = _session(world)
+    plan = session.plan_edit(_slot(world), UNITS, what="x")
+    make = session._make
+
+    def crashing():
+        ctx = make()
+        ctx.faults = FaultInjector({"swapped:2"})
+        return ctx
+
+    monkeypatch.setattr(session, "_make", crashing)
+    with pytest.raises(SimulatedCrash):
+        session.write(plan, plan.confirmations)
+    before = _vault_tree(world)
+    assert api.writes_open(world.vault_root) is True
+    assert _vault_tree(world) == before                 # read only
+    later = _session(world)
+    (item,) = later.interrupted()
+    later.resolve(item.op_id, "back")
+    assert api.writes_open(world.vault_root) is False
+
+
+def test_a_journal_that_cannot_be_read_is_not_taken_for_none_open(world):
+    _session(world)
+    journal = world.vault_root / "organizer" / "ops.jsonl"
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    journal.unlink(missing_ok=True)
+    journal.mkdir()                                  # there, but it cannot be read as a file
+    assert api.writes_open(world.vault_root) is True

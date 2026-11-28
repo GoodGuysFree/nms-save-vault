@@ -304,6 +304,9 @@ def test_the_choose_source_dialog_lists_store_backups(app, store_world, monkeypa
 
 
 def test_the_history_of_a_save_is_found_through_the_store(app, store_world, dialogs):
+    # a listing of the vault the shared app had before this test swapped it in must not land
+    # on the tree after the history is shown (it did, depending on timing, 2026-11-28)
+    settle(app)
     app.state.sources.append(appstate.Source(
         id="live-x", platform="steam", account="1", path=str(store_world.live), label="x"))
     try:

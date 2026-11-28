@@ -143,9 +143,27 @@ def take_settled(ctx: OpContext) -> list[str]:
     return out
 
 
+#: How an app sharing the vault is named to the owner, by its id.
+_APP_NAMES = {"nms-savecraft": "NMS Savecraft"}
+
+
+def _what(rec: opjournal.OpRecord) -> str:
+    """What an interrupted op was, in the owner's words: another app's change to a save is a
+    change it made, never "a move" (GGF's G62 test, 2026-11-28: a Savecraft edit is a place)."""
+    from ..appinfo import app_of
+    first = rec.events[0] if rec.events else {}
+    app = app_of(first.get("app"))
+    if app not in ("nms-save-vault", "unknown"):
+        name = _APP_NAMES.get(app, app)
+        if rec.kind in account.KINDS:
+            return f"A change {name} made to the account data"
+        return f"A change {name} made to a save"
+    return _WHAT.get(rec.kind or "", "A change to your saves")
+
+
 def _say(ctx: OpContext, rec: opjournal.OpRecord, how: str) -> None:
-    what = _WHAT.get(rec.kind or "", "A change to your saves")
-    when = f" (started {_local(rec.started)})" if rec.started else ""
+    what = _what(rec)
+    when = f" (started {_local(rec.started).replace('T', ' ')})" if rec.started else ""
     if how == "ended":
         _settled.append((_vault_key(ctx), f"{what}{when} was stopped before it changed anything: the program "
                         "was closed or the computer went off. Nothing was changed."))

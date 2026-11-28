@@ -60,6 +60,7 @@ from .liveops.errors import ConfirmationRequired, LiveOpError, TargetError
 from .liveops.targets import canonical, resolve_target
 from .liveops.model import OpOutcome, PlacePlan, Severity
 from .catalog import Vault
+from .liveops import opjournal as _journal
 from .liveops.opjournal import OPS, machine_id, read_ops, read_ops_at
 from .organizer import Organizer, provenance
 from .organizer import store as orgstore
@@ -118,6 +119,7 @@ __all__ = [
     "VAULT", "AppIdentity", "app_of", "current", "is_stamp", "set_app",
     # where things are, whether the game runs, and whether another app changed the vault
     "create_vault", "default_vault_dir", "game_running", "live_save_dirs", "vault_dir",
+    "writes_open",
     "vault_stamp",
     # the saves on disk
     "MemberView", "SaveDirView", "SlotView", "platform_of", "scan_save_dir",
@@ -149,6 +151,30 @@ __all__ = [
 ]
 
 log = logging.getLogger(__name__)
+
+
+def writes_open(vault_root: str | Path | None = None) -> bool:
+    """Whether a write through the vault at ``vault_root`` (default :func:`vault_dir`) may have
+    been cut off: its journal holds an op without its last event, or this machine holds an
+    open-op marker (an op recorded in another vault). Only reads the journal and the markers:
+    no lock, no write, no session - cheap enough for an app's start (GGF 2026-11-28). False is
+    safe: every live write is journaled, and the record is on the disk before the first byte
+    of a save changes, so a cut-off write is always found. True: open a session and ask
+    :meth:`LiveSession.interrupted`, then :meth:`LiveSession.settled`. A journal that cannot
+    be read answers True."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    journal = root / "organizer" / OPS
+    try:
+        if journal.exists() and not journal.is_file():
+            return True                 # there, but not a journal this core can read
+        if journal.exists() and any(r.open for r in read_ops_at(journal).values()):
+            return True
+    except (OSError, ValueError, KeyError):
+        return True
+    try:
+        return bool(_journal.list_markers(hostmod.Host.current()))
+    except OSError:
+        return True
 
 
 def vault_dir() -> Path:

@@ -98,6 +98,7 @@ PINNED = {
     "scan_save_dir": ("function", "(folder: 'str | Path') -> 'SaveDirView'"),
     "set_app": ("function", "(name: 'str', version: 'str') -> 'AppIdentity'"),
     "vault_dir": ("function", "() -> 'Path'"),
+    "writes_open": ("function", "(vault_root: 'str | Path | None' = None) -> 'bool'"),  # after 0.6.1
     "create_vault": ("function", "(vault_root: 'str | Path | None' = None, *, "
                                  "chosen_missing_ok: 'bool' = False) -> 'Path'"),
     "Inventory": ("fields", ("context", "owner", "index", "field", "where", "width", "height",
