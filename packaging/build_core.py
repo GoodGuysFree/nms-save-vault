@@ -3,8 +3,8 @@
 Output: ``build/core/nms_save_vault_core-<version>-py3-none-any.whl``. It holds
 ``nms_save_vault/__init__.py`` (the release version) and ``nms_save_vault/core/`` and nothing
 else: no GUI, no CLI, no tests. An app such as NMS Savecraft pins one release's wheel by its
-SHA-256 and bundles it; it uses only ``nms_save_vault.core.api`` (README, "The core as a
-library").
+SHA-256 and bundles it; it uses only ``nms_save_vault.core.api`` (docs/developers.md, "The
+core as a library").
 
 The wheel is reproducible: the files git tracks, in a fixed order, with a fixed timestamp,
 LF line endings whatever the checkout uses, stored uncompressed (deflate output depends on the
