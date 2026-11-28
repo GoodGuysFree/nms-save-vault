@@ -1,91 +1,112 @@
 # Command line
 
-`nmsvault-cli` does everything the window does. Back to the [README](../README.md).
+`nmsvault-cli` does what the window does, from a terminal. Back to the
+[README](../README.md).
 
-The Organizer's commands are: `saves`, `versions`, `board`, `history`,
-`lineage`, `place`, `swap`, `keep`, `undo`, `ops`, `recover`, `index`, `store` and
-`selftest`. Options go after the command:
+On Windows it is `nmsvault-cli.exe`, next to `NMSSaveVault.exe`. On Linux and macOS it is
+`./nmsvault-cli` in the kit folder. Running from source, `nmsvault-cli` (or the older name
+`nmsvault`) and `nmsvault-gui` for the window.
+
+## The basics
+
+* **Options go after the command:** `nmsvault-cli saves --vault D:\Vault`. The Windows
+  launcher rejects an option placed before the command.
+* **Your folders** come from the app's settings. `--live <folder>` and `--vault <folder>`
+  override them for one command, and must name something that exists.
+* **Slots** are named as in the Organizer: `S7` (or `steam:7`), `G7` (`gog:7`), `X4`
+  (`xbox:4`). With more than one Steam account: `S2.7` or `steam:<account>:7`.
+* **Changes ask first.** A command that writes to a slot prints its warnings and asks. In a
+  script, add `--yes`, plus `--confirm CODE` for each confirmation the command names.
+* **Close the game first.** A change is refused while it runs. `--force` only helps when the
+  app cannot tell whether the game is running.
+
+## Common tasks
 
 ```pwsh
-nmsvault-cli saves --vault D:\Vault                 # every save file, one line each
-nmsvault-cli versions "Main Save" --vault D:\Vault  # its versions
-nmsvault-cli history "Main Save" --vault D:\Vault   # what changed between them
-nmsvault-cli swap steam:3 steam:9 --vault D:\Vault
-nmsvault-cli selftest --vault D:\Vault
+nmsvault-cli status                          # your live folder: 15 slots, both saves each
+nmsvault-cli backup --label "before update"  # back up the live folder
+nmsvault-cli saves                           # every save file, one line each
+nmsvault-cli versions "Main Save"            # its versions
+nmsvault-cli history "Main Save"             # what changed between them
+nmsvault-cli place S3 --from <backup-id> --src-slot 9   # put a save into slot S3
+nmsvault-cli swap S3 S9                      # exchange two slots
+nmsvault-cli undo --to S9                    # undo the last change to S9
+nmsvault-cli selftest                        # after a game update: does the app read every save?
 ```
 
 ## All commands
 
-Both front-ends share the same safety-checked core. The live folder and a vault folder
-(default: a `_SaveVault` sibling of `st_<id>`) come from the config (or are auto-detected);
-override with `--live`/`--vault`. In the GUI, **File → Choose vault folder…** picks another vault (or
-starts a new one in an empty folder) and remembers it. Put them after the command
-(`nmsvault-cli.exe saves --vault D:\Vault`): the packaged `nmsvault-cli.exe` is Python's own launcher,
-which rejects an option placed before the command.
+**Looking**
 
-GUI:
+| Command | What it shows |
+|---|---|
+| `status` | The live folder: its 15 slots and both saves in each |
+| `sources [--rescan]` | Your live folders (Steam, GOG, Xbox accounts); `--rescan` finds new ones |
+| `list` | The backups in the vault |
+| `show <backup-id\|live>` | The slots of one backup |
+| `saves [--sort play_time] [--live-only] [--find TEXT] [--json]` | Every save file, one line each |
+| `versions "Main Save" [--all]` | A save's versions (`--all` for every one); a slot such as `S9` works too |
+| `board` | The 15 slots of every live folder |
+| `history "Main Save" [--key\|--all] [--json]` | What changed between a save's versions |
+| `ops S9` | The changes made to a slot, newest first |
+| `playtime` | Total play time, one row per playthrough |
+| `verify [live\|<backup-id>\|<folder>]` | Check a folder or backup can be read |
+| `selftest` | Read every save and version, write nothing, report what it could not read |
 
-```pwsh
-nmsvault-gui        # or: python -m nms_save_vault.gui
-```
+**Backing up**
 
-CLI (a source install also has `nmsvault`, the older name of `nmsvault-cli`):
+| Command | What it does |
+|---|---|
+| `backup [--label L]` | Back up the live folder |
+| `extract 9 [--label L]` | Copy one slot into the vault |
+| `keep S9` | Copy a live slot into the vault, changing nothing live |
+| `import <folder> [--copy] [--label L]` | Add a backup folder, or a whole copied vault |
+| `discover --add` | Find backup folders next to the Steam save folder and add them |
 
-```pwsh
-nmsvault-cli status                          # live folder + 15 slots, both saves each
-nmsvault-cli sources [--rescan]              # configured live sources (Steam/Xbox accounts)
-nmsvault-cli list                            # the backups in the vault
-nmsvault-cli playtime                        # total play time, one row per playthrough
-nmsvault-cli discover --add                  # find backup folders under the Steam NMS folder, add them in place
-nmsvault-cli backup --label "before update"  # full snapshot into the vault
-nmsvault-cli extract 9 --label "main"        # lift slot 9 aside
-nmsvault-cli clear steam:9                   # the steps to empty a live slot yourself (deletes nothing)
-nmsvault-cli place steam:3 --from <id> --src-slot 9 [--member A|B] [--yes --confirm CODE]
-                                         # put a save into a live slot; what it replaces is kept first
-nmsvault-cli swap steam:3 steam:9            # exchange two occupied slots
-nmsvault-cli keep steam:9                    # copy a live slot into the vault, changing nothing live
-nmsvault-cli ops steam:9                     # the moves made to a slot, newest first
-nmsvault-cli undo [--to steam:9 | --op <op-id>]   # undo a move of one slot (it can be undone again)
-nmsvault-cli recover [--op <op-id> --choice forward|back|leave]   # an interrupted move
-nmsvault-cli repopulate --from <id|folder> --src-slot 9 --to-slot 3   # the same as place, for old scripts
-nmsvault-cli promote --slot 9 --member B     # make B (the restore-point) the save the game loads
-nmsvault-cli panic-restore [<entry-id>]      # a whole snapshot / backup back, slot by slot
-nmsvault-cli restore <entry-id>              # an extract goes back to its slot; a backup is a panic restore
-                                         #   (keeps the account data; --with-accountdata rolls it back too)
-nmsvault-cli undo --whole-folder             # restore the newest snapshot of this folder (panic restore)
-nmsvault-cli verify [live|<id>|<folder>]    # a backup id works for the version store too
-nmsvault-cli accounts [--set <id>=NAME] [--clear <id>]   # hide the real account ids
-nmsvault-cli saves [--sort play_time] [--live-only] [--find TEXT] [--json]   # every save file, one line each
-nmsvault-cli versions "Main Save" [--all]   # its versions (key ones; --all every one), or a slot: S9
-nmsvault-cli board                           # the 15 slots of every live folder
-nmsvault-cli note S9 --set "Next: Atlas"     # a save file's note (--append, --history);
-                                         #   a version's: --label/--comment/--pin
-nmsvault-cli pin S9 [--off]                  # never suggest that save's slot for another save
-nmsvault-cli scan                            # record what the live slots hold now
-nmsvault-cli organizer bootstrap [--dry-run] # read in the history of an existing vault
-nmsvault-cli import <path> [--copy] [--label L]   # register a save folder, or a whole copied vault
-nmsvault-cli show <entry-id|live>            # the slots of one backup
-nmsvault-cli history "Main Save" [--key|--all] [--json]   # what changed between its versions
-nmsvault-cli lineage list                    # corrections: also set-parent, comes-from, unrelated,
-                                         #   combine, uncombine, split, unsplit, undo
-nmsvault-cli store upgrade                   # one-time vault upgrade; also fold, copy-in,
-                                         #   free-old-folders, rollback, fsck
-nmsvault-cli store thin [--dry-run] [--yes]  # delete old backups by the schedule (lists them, then asks)
-nmsvault-cli index status                    # the content index; also build, show, changes
-nmsvault-cli selftest                        # read-only: does the app understand every save?
-```
+**Changing slots** (each one keeps what it replaces in the vault first, and can be undone)
 
-A live slot is `steam:7` or `S7`, `gog:7` or `G7`, `xbox:4` or `X4` (the organizer's own badges), or
-`steam:<account>:7` / `S2.7` when there is more than one account; every command takes both
-forms. `--live` and `--vault` must name something that exists (a new vault is started only by
-`backup`, `import` and `extract`); errors print one plain line on stderr (set
-`NMSVAULT_DEBUG=1` for the full trace). Exit codes: 0 done; 1 an error, a refusal, a declined
-prompt, or `verify`/`selftest` finding a problem; 2 the game is running, a blocked move plan, or
-a command-line usage error; 3 a feature not available yet. Every live write needs the vault upgraded to the version store, checks the game is
-closed (`--force` only answers "could not tell"; a running game always refuses), keeps what it
-replaces in the vault, auto-snapshots the folder, writes atomically, validates, rolls itself
-back exactly on a failed check, and is journaled (`<vault>/organizer/ops.jsonl`) and logged to
-`oplog.jsonl`. The commands print the plan's warnings and ask; a non-interactive run needs
-`--yes` plus `--confirm CODE` for each confirmation the plan names. Live writes wait for one
-another (one window at a time). Listing commands never write the vault; `scan`, notes and
-pins do, and only there.
+| Command | What it does |
+|---|---|
+| `place S3 --from <id> --src-slot 9 [--member A\|B]` | Put a save into a slot |
+| `swap S3 S9` | Exchange two slots |
+| `promote --slot 9 --member B` | Make the slot's other save the one the game loads |
+| `restore <backup-id> [--with-accountdata]` | Put a single-slot copy back in its slot, or a whole backup slot by slot; `--with-accountdata` also rolls back the account data |
+| `panic-restore [<backup-id>]` | Put a whole backup back, slot by slot (the newest one if none is named) |
+| `undo [--to S9 \| --op <op-id>]` | Undo one change (an undo can be undone too) |
+| `undo --whole-folder` | Restore the newest backup of this folder |
+| `recover [--op <op-id> --choice forward\|back\|leave]` | Settle a change that was cut off |
+| `clear S9` | Show the steps to empty a slot yourself (deletes nothing) |
+| `repopulate --from <id> --src-slot 9 --to-slot 3` | The old name of `place`, kept for scripts |
+
+**Notes and names**
+
+| Command | What it does |
+|---|---|
+| `note S9 --set "Next: Atlas"` | A save's note (`--append`, `--history`); a version's `--label`, `--comment`, `--pin` |
+| `pin S9 [--off]` | Never suggest that save's slot for another save |
+| `accounts [--set <id>=NAME] [--clear <id>]` | Show your own names instead of account ids |
+| `lineage list` | Corrections: also `set-parent`, `comes-from`, `unrelated`, `combine`, `uncombine`, `split`, `unsplit`, `undo` |
+
+**The vault**
+
+| Command | What it does |
+|---|---|
+| `store upgrade` | The one-time vault upgrade; also `rollback`, `free-old-folders`, `fold`, `copy-in`, `fsck` |
+| `store thin [--dry-run] [--yes]` | Delete old backups by the schedule (lists them, then asks) |
+| `scan` | Record what the live slots hold now |
+| `organizer bootstrap [--dry-run]` | Read in the history of an existing vault |
+| `index status` | The facts index; also `build`, `show`, `changes` |
+
+## Exit codes and errors
+
+| Code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | An error, a refusal, a declined prompt, or `verify` / `selftest` found a problem |
+| 2 | The game is running, a change was blocked, or the command line was wrong |
+| 3 | A feature not available yet |
+
+Errors print one plain line. Set `NMSVAULT_DEBUG=1` for the full details.
+
+Listing commands never write to the vault; `scan`, notes and pins write only their own
+records. Changes wait for one another, so only one runs at a time.
