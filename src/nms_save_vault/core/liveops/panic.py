@@ -163,19 +163,45 @@ def panic_restore(ctx: OpContext, account: LiveRef, snapshot_id: str | None = No
                   progress=None) -> tuple[PlacePlan, OpOutcome | None]:
     """Plan and run the restore. Returns the plan and the outcome (None when the plan is
     blocked: nothing was started). The caller names the confirmations it answered."""
+    from . import account as account_ops
     plan = plan_panic_restore(ctx, account, snapshot_id, restore_accountdata=restore_accountdata)
     if plan.blocked:
         return plan, None
-    outcome = execute(ctx, plan, frozenset(confirmed), progress)
-    if outcome.status == "done" and restore_accountdata:
-        _restore_accountdata(ctx, plan, account, snapshot_id)
+    follow = follow_account_data(ctx, account, snapshot_id) if restore_accountdata else None
+    with account_ops.following(follow):
+        try:
+            outcome = execute(ctx, plan, frozenset(confirmed), progress)
+        except Exception:
+            end_follow(ctx, follow)
+            raise
+        if outcome.status == "done" and restore_accountdata:
+            _restore_accountdata(ctx, plan, account, snapshot_id, op_id=follow)
+        else:
+            end_follow(ctx, follow)
     return plan, outcome
 
 
+def follow_account_data(ctx: OpContext, account: LiveRef, snapshot_id: str | None) -> str | None:
+    """Journal the account data a whole-folder restore rolls back after its slots, before it
+    starts: a cut-off between the two is found and settled with the restore (core review
+    C12; :func:`.account.prepare_follow`). None where there is none to roll back (Xbox)."""
+    from . import account as account_ops
+    if account.platform != "steam":
+        return None
+    return account_ops.prepare_follow(ctx, account, snapshot_id or "", only_if_missing=False)
+
+
+def end_follow(ctx: OpContext, follow: str | None) -> None:
+    """The restore did not go through: the account data it led is not written either."""
+    if follow is not None:
+        from . import account as account_ops
+        account_ops.end_quietly(ctx, follow, "restore_failed")
+
+
 def _restore_accountdata(ctx: OpContext, plan: PlacePlan, account: LiveRef,
-                         snapshot_id: str | None) -> None:
+                         snapshot_id: str | None, *, op_id: str | None = None) -> None:
     """Steam: the snapshot's account data over the live account's (the owner asked)."""
-    outcome = write_account_files(ctx, account, snapshot_id or "")
+    outcome = write_account_files(ctx, account, snapshot_id or "", op_id=op_id)
     if outcome.status not in ("done",):
         raise OSError(outcome.text)
 

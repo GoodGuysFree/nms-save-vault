@@ -475,8 +475,57 @@ def prepare_follow(ctx: OpContext, account: LiveRef, entry_id: str, *,
     opjournal.append(ctx, op_id, "preparing", {
         "kind": RESTORE_KIND, "app": ctx.app(), "targets": [], "account": ref,
         "note": "the account data of a restore", "undo_of": None, "confirmed": [],
-        "plan_digest": "", "entry": entry_id, "only_if_missing": only_if_missing})
+        "plan_digest": "", "entry": entry_id, "only_if_missing": only_if_missing,
+        # what the account data is now, and who runs the restore (core review C3, C5)
+        "pre": list(_shas_now(acct.folder)), **writer()})
     return op_id
+
+
+#: The followers whose restore runs in this process now (:func:`following`).
+ACTIVE: set[str] = set()
+
+#: A follower older than this is no running restore's, whoever journaled it.
+FOLLOW_MAX_AGE_S = 6 * 3600
+
+
+def writer() -> dict:
+    """Who journals a follower: this process on this machine (never its name), and when."""
+    import os
+    import time
+    return {"pid": os.getpid(), "machine_tag": safety.machine_tag(), "at_s": time.time()}
+
+
+class following:
+    """``with following(op_id):`` around a restore that leads a follower: recovery leaves the
+    follower to it while it runs (a window of this app, or another app, looking for
+    interrupted operations meanwhile: core review C5)."""
+
+    def __init__(self, op_id: str | None) -> None:
+        self.op_id = op_id
+
+    def __enter__(self) -> following:
+        if self.op_id is not None:
+            ACTIVE.add(self.op_id)
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self.op_id is not None:
+            ACTIVE.discard(self.op_id)
+
+
+def still_running(rec: opjournal.OpRecord) -> bool:
+    """Whether the restore that journaled follower ``rec`` may still be running."""
+    import os
+    import time
+    if rec.op_id in ACTIVE:
+        return True
+    first = rec.events[0] if rec.events else {}
+    pid, tag, at_s = first.get("pid"), first.get("machine_tag"), first.get("at_s")
+    if not isinstance(at_s, (int, float)) or time.time() - at_s > FOLLOW_MAX_AGE_S:
+        return False
+    if tag != safety.machine_tag() or pid == os.getpid():
+        return False                # this process: only ACTIVE says it runs
+    return safety.process_alive(pid)
 
 
 def end_quietly(ctx: OpContext, op_id: str, reason: str) -> None:
@@ -516,13 +565,17 @@ def settle_follower(ctx: OpContext, rec: opjournal.OpRecord, restored: bool) -> 
                                                          found.folder, found.pre):
             return "ended"
         return None
+    pre = first.get("pre")
+    if not writing and isinstance(pre, list) and tuple(pre) != _shas_now(folder):
+        end_quietly(ctx, rec.op_id, "changed_since")     # the game wrote it since (C3)
+        return "kept"
     files = account_files(ctx, first["entry"])
     if first.get("only_if_missing") and not writing and (folder / DATA).is_file():
         files = {}
     if not writing:
         if not files:
             end_quietly(ctx, rec.op_id, "nothing_to_do")
-            return "finished"
+            return "ended"                              # nothing was written (C8)
         out = write_files(ctx, account, files, "The account data was restored", op_id=rec.op_id,
                           locked=True)
         return "finished" if out.status == "done" else None

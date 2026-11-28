@@ -439,7 +439,9 @@ def test_a_failed_cleanup_is_logged_and_the_original_error_raised(tmp_path, monk
             ops.snapshot_live(vault, live, reason="dies")
     monkeypatch.undo()
 
-    [left] = list(vault.snapshots_dir.iterdir())
+    [left] = [p for p in vault.snapshots_dir.iterdir() if p.is_dir()]
+    # its marker stays: a folder that could not be removed is still found as partial (C9)
+    assert (left.parent / (left.name + ops.INCOMPLETE)).is_file()
     [record] = [r for r in caplog.records if r.name == ops.__name__]
     assert record.levelno == logging.WARNING
     assert str(left) in record.getMessage() and "folder is locked" in record.getMessage()

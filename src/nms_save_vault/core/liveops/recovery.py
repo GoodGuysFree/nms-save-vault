@@ -164,7 +164,10 @@ def _what(rec: opjournal.OpRecord) -> str:
 def _say(ctx: OpContext, rec: opjournal.OpRecord, how: str) -> None:
     what = _what(rec)
     when = f" (started {_local(rec.started).replace('T', ' ')})" if rec.started else ""
-    if how == "ended":
+    if how == "kept":
+        _settled.append((_vault_key(ctx), f"{what}{when} was not done: the account data changed "
+                        "after the restore (the game ran). The account data was left as it is."))
+    elif how == "ended":
         _settled.append((_vault_key(ctx), f"{what}{when} was stopped before it changed anything: the program "
                         "was closed or the computer went off. Nothing was changed."))
     else:
@@ -259,16 +262,53 @@ def _pending(ctx: OpContext) -> list[RecoveryItem]:
         items.append(_classify(ctx, op, game_free))
     if game_free:
         _settle_followers(ctx)
+    items += _unsettled_followers(ctx, game_free)
     _drop_stale_markers(ctx)
+    return items
+
+
+def _unsettled_followers(ctx: OpContext, game_free: bool) -> list[RecoveryItem]:
+    """A restore's account data that recovery could not settle by itself (it changed since,
+    or could not be put back) is the owner's to decide, like any account write: listed, never
+    left blocking the account unseen (core review C1)."""
+    items = []
+    ops = opjournal.read_ops(ctx)
+    for rec in ops.values():
+        if not rec.open or rec.machine != ctx.machine_id or not account.is_follower(rec):
+            continue
+        if rec.status == "preparing" or account.still_running(rec):
+            continue                    # not begun (blocks nothing), or its restore runs
+        lead = _lead_of(ops, rec)
+        if lead is not None and lead.open:
+            continue                    # settled with its restore, listed above
+        if rec.kind == XBOX_ACCOUNT:
+            item = (_xbox_account_pending(ctx, rec) if game_free else RecoveryItem(
+                rec.op_id, rec.kind, (), "complete", "forward", ("forward", "leave"),
+                XBOX_ACCOUNT_TEXT + " " + GAME_TEXT, _local(rec.started)))
+        else:
+            item = _account_pending(ctx, rec, game_free, auto=False)
+        if item is not None:
+            items.append(item)
     return items
 
 
 def _lead_of(ops: dict, rec: opjournal.OpRecord) -> opjournal.OpRecord | None:
     """The restore an account follower was journaled ahead of: the first whole-folder restore
-    of this machine that started after it. None: it never started."""
+    of this machine, of the same account folder, that started after it (never another
+    folder's: core review C2). None: it never started."""
+    own = _follower_ref(rec)
     leads = [r for r in ops.values() if r.kind == "panic_restore" and r.machine == rec.machine
-             and r.started >= rec.started and r.op_id != rec.op_id]
+             and r.started >= rec.started and r.op_id != rec.op_id
+             and own is not None and any(t.ref == own for t in r.targets)]
     return min(leads, key=lambda r: r.started) if leads else None
+
+
+def _follower_ref(rec: opjournal.OpRecord) -> LiveRef | None:
+    """The account folder a follower writes: a Steam one names it, an Xbox one its target."""
+    ref = opjournal.account_ref(rec)
+    if ref is None and rec.targets:
+        ref = rec.targets[0].ref
+    return ref
 
 
 def _settle_followers(ctx: OpContext) -> None:
@@ -279,6 +319,8 @@ def _settle_followers(ctx: OpContext) -> None:
     for rec in ops.values():
         if not rec.open or rec.machine != ctx.machine_id or not account.is_follower(rec):
             continue
+        if account.still_running(rec):
+            continue                    # its restore runs now, in this app or another (C5)
         lead = _lead_of(ops, rec)
         if lead is not None and lead.open:
             continue
@@ -286,7 +328,7 @@ def _settle_followers(ctx: OpContext) -> None:
         try:
             how = (_settle_xbox_follower(ctx, rec, restored) if rec.kind == XBOX_ACCOUNT
                    else account.settle_follower(ctx, rec, restored))
-        except (TargetError, OSError, ValueError) as exc:
+        except Exception as exc:  # noqa: BLE001 - one follower never stops recovery (C6)
             log.warning("op %s: the account data of a restore was not settled: %r",
                         rec.op_id, exc)
             continue
@@ -519,9 +561,10 @@ def _account_name(ctx: OpContext, rec: opjournal.OpRecord) -> str:
 
 
 def _account_pending(ctx: OpContext, rec: opjournal.OpRecord,
-                     game_free: bool) -> RecoveryItem | None:
+                     game_free: bool, *, auto: bool = True) -> RecoveryItem | None:
     """The item an open account write waits as; None when it was settled here (both files
-    as written: finished; both as they were: ended)."""
+    as written: finished; both as they were: ended). ``auto=False``: never settled here
+    (a restore's account data its own settling gave up on), only offered."""
     found = account.stopped(ctx, rec)
     label = _account_name(ctx, rec)
 
@@ -543,13 +586,13 @@ def _account_pending(ctx: OpContext, rec: opjournal.OpRecord,
     if rec.status == "failed":
         return item("failed", "back", ("back", "leave"))
     if found.state == "post":
-        if game_free:
+        if game_free and auto:
             account.finish(ctx, rec.op_id, validated=rec.status == "validated")
             _say(ctx, rec, "finished")
             return None
         return item("complete", "forward", ("forward", "back"))
     if found.state == "pre":
-        if game_free:
+        if game_free and auto:
             append_quietly(ctx, rec.op_id, "abandoned", {"reason": "not_started"})
             opjournal.remove_marker(ctx, rec.op_id)
             _say(ctx, rec, "ended")

@@ -9,6 +9,7 @@ member only edits the meta timestamp. The data bytes are never recompressed.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -240,11 +241,56 @@ def _marker(folder: Path) -> Path:
     return folder.with_name(folder.name + INCOMPLETE)
 
 
+#: Folders this process is copying now (their marker names this process).
+_COPYING: set[str] = set()
+
+#: A marker older than this names a copy that was cut off, whoever wrote it: no copy takes
+#: that long, and a process id may be used again after a restart.
+WRITER_MAX_AGE_S = 6 * 3600
+
+
+def _key(folder: Path) -> str:
+    return os.path.normcase(os.path.abspath(str(folder)))
+
+
 def _mark_incomplete(folder: Path) -> None:
-    safety.atomic_write_bytes(_marker(folder), b"")     # on disk before the folder is made
+    """The marker names its writer (this process, on this machine, now), so a start of the
+    app while another program still copies leaves that copy alone (core review C4)."""
+    who = {"pid": os.getpid(), "machine": safety.machine_tag(), "utc": time.time()}
+    _COPYING.add(_key(folder))
+    safety.atomic_write_bytes(_marker(folder),            # on disk before the folder is made
+                              json.dumps(who).encode("utf-8"))
+
+
+def _still_writing(marker: Path, folder: Path) -> bool:
+    """Whether the program that wrote ``marker`` may still be copying ``folder``. A marker
+    with no writer in it (0.6.0's) or past :data:`WRITER_MAX_AGE_S` names a cut-off copy."""
+    try:
+        who = json.loads(marker.read_text(encoding="utf-8"))
+        pid, machine, utc = who["pid"], who["machine"], float(who["utc"])
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+    if time.time() - utc > WRITER_MAX_AGE_S:
+        return False
+    if machine != safety.machine_tag():
+        return True                     # another machine's copy, still young: it waits
+    if pid == os.getpid():
+        return _key(folder) in _COPYING
+    return safety.process_alive(pid)
+
+
+def _given_up(folder: Path) -> None:
+    """A failed copy: its folder removed, and its marker with it only once it is gone (a
+    folder that stays is still a partial copy, found and said at the next start: C9)."""
+    _remove_partial(folder)
+    if folder.exists():
+        _COPYING.discard(_key(folder))
+    else:
+        _mark_complete(folder)
 
 
 def _mark_complete(folder: Path) -> None:
+    _COPYING.discard(_key(folder))
     try:
         _marker(folder).unlink()
         safety.fsync_dir(folder.parent)
@@ -275,6 +321,8 @@ def incomplete_notice(vault_root: str | Path) -> str:
         for marker in markers:
             folder = marker.with_name(marker.name[:-len(INCOMPLETE)])
             if folder.name not in listed and folder.exists():
+                if _still_writing(marker, folder):
+                    continue            # another program is copying it now
                 _remove_partial(folder)
                 if folder.exists():
                     continue            # said and tried again at the next start
@@ -361,8 +409,7 @@ def _new_managed_entry(
         with _store().guarded_write(vault.root):
             vault.upsert(entry)
     except BaseException as exc:
-        _remove_partial(dest)
-        _mark_complete(dest)
+        _given_up(dest)
         gone = next((f for f in files if not f.exists()), None)
         if isinstance(exc, OSError) and gone is not None:
             raise SourceChangedError(gone.name, vanished=True, live=live) from exc
@@ -927,8 +974,7 @@ def _relocate_entry(
                 _verify_copy(src_folder, dst_folder, _all_files(src_folder), copier, False)
                 safety.fsync_tree(dst_folder)       # on disk before the catalog lists it
             except BaseException:
-                _remove_partial(dst_folder)
-                _mark_complete(dst_folder)
+                _given_up(dst_folder)
                 raise
         return replace(entry, path=str(dst_folder), managed=True)
     # In place: reference the source vault's folder, but do NOT manage it -- the files

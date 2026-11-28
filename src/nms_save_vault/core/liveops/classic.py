@@ -173,6 +173,18 @@ def restore_full(vault: Vault, entry, live_dir: Path, mirror: bool = True,
                                             only_if_missing=not restore_accountdata)
     elif ref.platform == "xbox" and not plan.blocked and not restore_accountdata:
         follow = _prepare_xbox_follow(ctx, live_dir, ref, entry.id)
+    with account_ops.following(follow):
+        result = _restore_and_follow(ctx, plan, op, allow_game_running, entry, live_dir, ref,
+                                     restore_accountdata, follow, notes)
+    return result
+
+
+def _restore_and_follow(ctx: OpContext, plan, op: str, allow_game_running: bool, entry,
+                        live_dir: Path, ref: LiveRef, restore_accountdata: bool,
+                        follow: str | None, notes: list[str]) -> ops.OpResult:
+    """:func:`restore_full` from its slots on: the restore, then the account data it leads."""
+    from . import account as account_ops
+    from . import panic
     try:
         result = _run(ctx, plan, op, allow_game_running, f"restored {entry.id}",
                       asked={"ACCOUNTDATA_ROLLBACK"} if restore_accountdata else set())
@@ -455,6 +467,7 @@ def _prepare_xbox_follow(ctx: OpContext, live_dir: Path, ref: LiveRef,
     an Xbox account with none: one operation for the owner, settled with the restore's own
     end (GGF 2026-11-28, the kill tests). None when the account has its own."""
     from ..organizer.model import new_op_id
+    from .account import writer as account_writer
     try:
         if _xbox_has_account_data(live_dir) is not None:
             return None
@@ -464,7 +477,8 @@ def _prepare_xbox_follow(ctx: OpContext, live_dir: Path, ref: LiveRef,
     jr.append(ctx, op_id, "preparing", {
         "kind": XBOX_ACCOUNT_KIND, "app": ctx.app(), "targets": [jr.target_json(ref.target(1))],
         "sources": [None], "undo_of": None, "note": "account data from the backup",
-        "confirmed": [], "plan_digest": "", "entry": entry_id, "folder": str(Path(live_dir))})
+        "confirmed": [], "plan_digest": "", "entry": entry_id, "folder": str(Path(live_dir)),
+        **account_writer()})
     return op_id
 
 

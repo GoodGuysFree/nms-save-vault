@@ -281,6 +281,50 @@ def fsync_dir(path: str | Path) -> None:
         os.close(fd)
 
 
+def process_alive(pid: object) -> bool:
+    """Whether process ``pid`` of this machine is running. An unknown or unusable id is not
+    (the caller then treats what it wrote as cut off). A reused id reads as running: the
+    caller keeps what it found for a later look, it never deletes on that."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel32.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5                # ERROR_ACCESS_DENIED: it exists
+        try:
+            code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return True
+            return code.value == 259                            # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def machine_tag() -> str:
+    """This machine, as a short hash (never its name): whether a process id written to a
+    shared vault is one of this machine's."""
+    import socket
+    return hashlib.sha256(socket.gethostname().encode("utf-8", "replace")).hexdigest()[:16]
+
+
 def atomic_copy(src: str | Path, dst: str | Path, preserve_mtime: bool = True) -> None:
     """Copy ``src`` to ``dst`` atomically, preserving modification time by default."""
     src = Path(src)

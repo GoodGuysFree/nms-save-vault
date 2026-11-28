@@ -513,9 +513,19 @@ def _panic(ctx, args, entry_id: str | None) -> int:
         if entry_id not in known and listing.get_vault_entry(
                 ctx.vault, ctx.versions, entry_id, live_roots=[]) is None:
             _die(f"error: there is no snapshot or backup '{entry_id}' of this folder")
-    plan = panic.plan_panic_restore(ctx, ref, entry_id,
-                                    restore_accountdata=getattr(args, "with_accountdata", False))
-    code = _run(ctx, plan, args)
-    if code == 0 and getattr(args, "with_accountdata", False):
-        panic._restore_accountdata(ctx, plan, ref, entry_id)
+    rollback = getattr(args, "with_accountdata", False)
+    plan = panic.plan_panic_restore(ctx, ref, entry_id, restore_accountdata=rollback)
+    from .core.liveops import account as account_ops
+    follow = (panic.follow_account_data(ctx, ref, entry_id)
+              if rollback and not plan.blocked else None)
+    with account_ops.following(follow):
+        try:
+            code = _run(ctx, plan, args)
+        except (Exception, SystemExit):
+            panic.end_follow(ctx, follow)
+            raise
+        if code != 0:
+            panic.end_follow(ctx, follow)
+        elif rollback:
+            panic._restore_accountdata(ctx, plan, ref, entry_id, op_id=follow)
     return code

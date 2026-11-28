@@ -56,6 +56,7 @@ def test_a_kit_built_in_a_development_checkout_leaves_the_shared_pointer_alone(
     """A smoke run of the built kit in dist must not point other apps at a state.json that
     the next build deletes (GGF 2026-11-27); only the app the user installed may."""
     (tmp_path / "repo" / ".git").mkdir(parents=True)
+    (tmp_path / "repo" / "pyproject.toml").write_text("[project]", encoding="utf-8")
     monkeypatch.setenv("NMSVAULT_PORTABLE_ROOT", str(tmp_path / "repo" / "dist" / "NMSSaveVault"))
     assert state.development_run()
     _save_with_a_vault(tmp_path)

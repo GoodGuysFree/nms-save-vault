@@ -444,9 +444,11 @@ def save(state: AppState, path: str | Path | None = None) -> Path:
 
 
 def _checkout(folder: Path) -> Path | None:
-    """The git working tree ``folder`` is in, or None."""
+    """The project checkout ``folder`` is in (a git working tree with a ``pyproject.toml``),
+    or None. Any other git tree above it (a git-tracked user profile) is not one: the app
+    installed there names its vault as usual (core review C11)."""
     for parent in (folder, *folder.parents):
-        if (parent / ".git").exists():
+        if (parent / ".git").exists() and (parent / "pyproject.toml").is_file():
             return parent
     return None
 
