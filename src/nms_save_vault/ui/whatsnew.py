@@ -10,13 +10,12 @@ from __future__ import annotations
 #: Where state.json's ``ui`` preferences keep the last version whose notes were shown.
 SEEN_KEY = "whats_new_seen"
 
-NOTES_VERSION = "0.6.3"
+NOTES_VERSION = "0.6.4"
 
 #: The highlights, one short line each: word for word the top-level bullets of this version in
 #: CHANGELOG.md, which adds the detail (GGF 2026-11-26).
 NOTES = """\
-- Hardening: safer recovery after a crash or power cut.
-- Fixed: issues found in a code review.
+- Fixed: Linux could not tell the game was closed.
 """
 
 

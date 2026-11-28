@@ -7,6 +7,14 @@ indented lines under a bullet add detail. Releases before 0.5.0 are in the
 
 ## Unreleased
 
+## 0.6.4 - 2026-11-28
+
+- Fixed: Linux could not tell the game was closed.
+  On Linux and the Steam Deck the app now reads which programs are running, so it
+  knows when No Man's Sky is closed. Before, it could never tell: it asked you to
+  confirm every change, and NMS Savecraft stayed read-only. macOS still cannot tell,
+  and asks.
+
 ## 0.6.3 - 2026-11-28
 
 - Hardening: safer recovery after a crash or power cut.
