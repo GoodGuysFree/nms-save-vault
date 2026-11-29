@@ -33,7 +33,10 @@ from nms_save_vault.core import catalog, formats, meta, msstore, safety, slotmap
 _REAL_ENV = {name: os.environ.get(name) for name in (
     "LOCALAPPDATA", "APPDATA", "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")}
 _REAL_HOME = Path.home()
-SAFETY_BACKUP = Path(r"<safety backup>")
+#: More folders no test may ever write (your own copies of your saves, say): set
+#: NMSVAULT_TEST_PROTECTED to them, separated as in PATH (";" on Windows). Empty by default.
+PROTECTED = tuple(Path(p) for p in os.environ.get("NMSVAULT_TEST_PROTECTED", "").split(os.pathsep)
+                  if p.strip())
 
 
 def _norm(path) -> str:
@@ -54,9 +57,9 @@ def _norm(path) -> str:
 def _guarded_roots() -> tuple[str, ...]:
     """The real per-user folders on every OS: Windows' AppData, the XDG folders (Linux,
     with the Steam and Proton saves under ~/.local/share/Steam), macOS' Application
-    Support, Flatpak's app data; and the owner's safety backup."""
+    Support, Flatpak's app data; and the folders NMSVAULT_TEST_PROTECTED names."""
     home = _REAL_HOME
-    roots = [_REAL_ENV["LOCALAPPDATA"], _REAL_ENV["APPDATA"], str(SAFETY_BACKUP),
+    roots = [_REAL_ENV["LOCALAPPDATA"], _REAL_ENV["APPDATA"], *(str(p) for p in PROTECTED),
              _REAL_ENV["XDG_CONFIG_HOME"] or str(home / ".config"),
              _REAL_ENV["XDG_DATA_HOME"] or str(home / ".local" / "share"),
              _REAL_ENV["XDG_CACHE_HOME"] or str(home / ".cache"),

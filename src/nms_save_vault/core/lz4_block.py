@@ -37,7 +37,7 @@ from . import formats
 # it is there it does the block work, tens of times faster than the pure Python below, which
 # stays the fallback. NMSVAULT_PURE_LZ4=1 chooses the pure Python. The checks are the same
 # either way: the claims before anything is allocated, the format's end rules on every block
-# made, and every container made is decoded back and compared (lz4-accel branch, 2026-11-23).
+# made, and every container made is decoded back and compared.
 try:
     if os.environ.get("NMSVAULT_PURE_LZ4") == "1":
         raise ImportError("the pure-Python code was asked for")

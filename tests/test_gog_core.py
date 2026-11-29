@@ -121,7 +121,7 @@ def test_a_backup_of_gog_s_folder_is_named_gog_and_kept_as_steam_format(tmp_path
 
 
 def test_known_game_version_judges_a_gog_save_by_gog_s_game(tmp_path, gog_behind):
-    """Savecraft asks this up front, before the user builds a change (SC review 2026-11-26)."""
+    """Savecraft asks this up front, before the user builds a change."""
     from nms_save_vault.core import savedir
 
     world = steam_world(tmp_path, other_name="DefaultUser")

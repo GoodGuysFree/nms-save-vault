@@ -273,7 +273,7 @@ class OrganizerStore:
             whole = self._whole_record(self._journal_tail)
             if whole is not None and not self.read_only:
                 # a record that lost only its newline in a crash was written whole: it counts,
-                # or the next one would take its seq and id (audit M-07)
+                # or the next one would take its seq and id
                 _seal(path)
                 ino, offset = self._journal_stamp
                 self._journal.append(whole)

@@ -1,4 +1,4 @@
-"""Every asset of a save, each with the key that tells it apart (Savecraft research R2): ships,
+"""Every asset of a save, each with the key that tells it apart: ships,
 corvettes, multi-tools, the freighter, frigates, squadron pilots, exocraft, companions, eggs,
 bases and saved locations.
 

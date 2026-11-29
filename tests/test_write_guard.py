@@ -1,6 +1,6 @@
 """The suite's write guard (conftest): no test reads this machine's config, and a test that
-writes under the real user folders fails - %LOCALAPPDATA%, %APPDATA% and the owner's
-safety backup are strictly read-only."""
+writes under the real user folders fails - %LOCALAPPDATA%, %APPDATA% and the folders
+NMSVAULT_TEST_PROTECTED names are strictly read-only."""
 from __future__ import annotations
 
 import os

@@ -1,5 +1,5 @@
 """A NEW store-mode vault in the rest of the app: import, the vault window and the undo, a vault
-that is only browsed, and old folders copied into a store vault (review of 1ab33af)."""
+that is only browsed, and old folders copied into a store vault."""
 from __future__ import annotations
 
 import shutil

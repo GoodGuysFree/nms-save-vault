@@ -1,4 +1,5 @@
-"""A save copied into an empty slot as a new playthrough (game-data research, traced in the game's executable, 2026-11-10).
+"""A save copied into an empty slot as a new playthrough (game-data research, traced in the
+game's executable, 2026-11-10).
 
 The game knows a playthrough by one number, ``CommonStateData.SaveUniversalId`` (a u64 the
 JSON writes as ``"0x"`` and upper-case hex, no leading zeros); the meta holds the same number

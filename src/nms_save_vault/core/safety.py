@@ -206,7 +206,7 @@ def sha256_bytes(data: bytes) -> str:
 
 #: Windows refuses to replace a file another process holds open for a moment (a reader,
 #: Defender, the search indexer, Steam Cloud: WinError 5/32); the replace is tried again for
-#: about a second before it fails (audit H-02, 2026-11-23). Elsewhere a refusal is real.
+#: about a second before it fails. Elsewhere a refusal is real.
 REPLACE_RETRY = os.name == "nt"
 REPLACE_TRIES = 6
 REPLACE_PAUSE = 0.2
@@ -283,7 +283,7 @@ def atomic_write_bytes(path: str | Path, data: bytes, temp_prefix: str = ".tmp_"
 def write_files_together(files: Mapping[Path, bytes]) -> None:
     """Write each file atomically, all or none: when one fails, the ones already written are
     put back as they were (a file that was not there is removed again) and the error is raised
-    (audit H-01: ``accountdata.hg`` must never be left with the other ``mf_accountdata.hg``)."""
+    (``accountdata.hg`` must never be left with the other ``mf_accountdata.hg``)."""
     before: dict[Path, bytes | None] = {}
     for path in files:
         path = Path(path)

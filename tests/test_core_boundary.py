@@ -59,7 +59,7 @@ def test_the_core_never_imports_the_app_around_it():
 
 
 #: What the core may use besides the standard library when it is there, never needing it:
-#: the LZ4 C library the kits ship (lz4-accel branch, 2026-11-23), with the pure-Python
+#: the LZ4 C library the kits ship, with the pure-Python
 #: code as the fallback.
 OPTIONAL = {("nms_save_vault.core.lz4_block", "lz4.block")}
 

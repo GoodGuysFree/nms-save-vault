@@ -41,11 +41,12 @@ def test_the_demo_world_has_its_saves_branch_and_notes(short_dir):
 
 
 def test_the_demo_tool_refuses_real_folders(tmp_path, monkeypatch):
+    monkeypatch.setenv("NMSVAULT_TEST_PROTECTED", str(tmp_path / "my-copy"))
     monkeypatch.setitem(demo_tool.REAL_ENV, "APPDATA", str(tmp_path / "Roaming"))
     monkeypatch.setitem(demo_tool.REAL_ENV, "LOCALAPPDATA", str(tmp_path / "Local"))
     for bad in (tmp_path / "Roaming" / "HelloGames" / "NMS", tmp_path / "Roaming",
                 tmp_path / "Local" / "NMSSaveVault" / "x", tmp_path / "Local" / "Packages"
-                / demo_tool.PACKAGE, "<vault copy>/demo"):
+                / demo_tool.PACKAGE, tmp_path / "my-copy" / "demo"):
         with pytest.raises(SystemExit):
             demo_tool.check_target(bad)
     (tmp_path / "other").mkdir()

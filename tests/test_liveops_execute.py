@@ -354,7 +354,7 @@ def test_a_newer_file_found_at_rollback_is_kept_and_the_outcome_says_where(tmp_p
 
 def test_an_app_named_after_the_vault_was_opened_is_named_on_every_record_of_its_operation(
         tmp_path):
-    """CL1: the journal, the op log, D1's record and the entries the operation kept all name
+    """the journal, the op log, D1's record and the entries the operation kept all name
     the app current when it ran, though the vault was opened before the app named itself."""
     from nms_save_vault.core import appinfo
 

@@ -1,5 +1,5 @@
 """A backup cut off by a power-out in a vault not yet upgraded is found and removed, and the
-owner is told, at the next start (GGF 2026-11-28 rule 2; crash-safety audit gap 6).
+owner is told, at the next start (GGF 2026-11-28 rule 2).
 
 The catalog lists an entry only once its folder is complete, so a listed entry is always
 whole; a folder cut off before that was left behind unlisted and never found. Each new folder

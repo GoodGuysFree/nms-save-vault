@@ -1,5 +1,5 @@
 """A replace is on disk when it returns (GGF 2026-11-28: a power-out must never leave a write
-the journal calls done only half on disk; crash-safety audit gaps 5 and 7).
+the journal calls done only half on disk).
 
 Windows: ``os.replace`` is not written through, and a folder cannot be synced there, so the
 rename could still be in memory when the journal's next line reaches the disk: the replace

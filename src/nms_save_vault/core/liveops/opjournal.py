@@ -186,8 +186,8 @@ _tails_guard = threading.RLock()
 def _refresh(path: Path, *, seal: bool = False) -> _Tail:
     """The cached tail of ``path`` brought up to date. Call under ``_tails_guard``.
     ``seal`` (an append, under the store lock): a last line that is a whole event and lost
-    only its newline in a crash is ended and counted, or the next append would take its seq
-    (audit M-07); without the lock it may be an append in progress, and is left alone."""
+    only its newline in a crash is ended and counted, or the next append would take its seq;
+    without the lock it may be an append in progress, and is left alone."""
     key = os.path.abspath(path)
     try:
         st = path.stat()

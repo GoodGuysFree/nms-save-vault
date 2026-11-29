@@ -1,5 +1,5 @@
 """core.index.assets: every asset of a save with the key that tells it apart in any version or
-save (Savecraft R2), the path an edit names it by, and which one is in use."""
+save, the path an edit names it by, and which one is in use."""
 from __future__ import annotations
 
 import copy

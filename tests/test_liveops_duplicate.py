@@ -1,4 +1,5 @@
-"""liveops.duplicate: a save copied into an empty slot as a new playthrough (game-data research, traced in the game's executable): a new non-zero random
+"""liveops.duplicate: a save copied into an empty slot as a new playthrough (game-data
+research, traced in the game's executable): a new non-zero random
 ``SaveUniversalId``, the same in the save and in both metas of the slot (0x15C; on load the
 meta's wins), ``MultiplayerLobbyID`` 0 in every context, nothing else changed. Placed as any
 version: kept in the vault first, journalled, undone back to an empty slot."""

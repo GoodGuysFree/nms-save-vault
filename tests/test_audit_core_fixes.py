@@ -1,9 +1,8 @@
-"""The core's must-fix findings of the 2026-11-23 data-corruption audit
-(docs/CORRUPTION_AUDIT_REPORT.md): H-02 a transient sharing violation no longer fails an
-atomic write; H-03 a vault upgrade killed before its marker no longer wedges the vault; H-04 a
-capture that raced a thinning no longer fails as "damaged"; M-07 a journal record that lost
-only its newline is counted, never given the same seq again; H-01 (part) the account files are
-written together or not at all."""
+"""The core's must-fix findings of the 2026-11-23 data-corruption audit: a transient sharing
+violation no longer fails an atomic write; a vault upgrade killed before its marker no longer
+wedges the vault; a capture that raced a thinning no longer fails as "damaged"; a journal
+record that lost only its newline is counted, never given the same seq again; the account
+files are written together or not at all."""
 from __future__ import annotations
 
 import json
@@ -21,7 +20,7 @@ from .liveops_support import make_ctx
 from .test_liveops_opjournal import OP1, T7, preparing
 
 
-# --- H-02: atomic_write_bytes retries a transient sharing violation --------------------------
+# --- atomic_write_bytes retries a transient sharing violation -----------------------------------
 
 def _flaky_replace(monkeypatch, fails: int) -> list:
     real = safety.durable_replace
@@ -56,7 +55,7 @@ def test_an_atomic_write_still_fails_when_the_file_stays_held(tmp_path, monkeypa
     assert path.read_bytes() == b"old" and not list(tmp_path.glob("*.part"))
 
 
-# --- H-01 (part): files written together are all written or all put back -------------------
+# --- files written together are all written or all put back -------------------------------------
 
 def test_files_written_together_are_put_back_when_one_fails(tmp_path, monkeypatch):
     data, meta = tmp_path / "accountdata.hg", tmp_path / "mf_accountdata.hg"
@@ -90,13 +89,13 @@ def test_files_written_together_a_new_one_is_removed_again(tmp_path, monkeypatch
 
 
 def test_the_account_restore_is_one_journaled_account_op():
-    """Superseded H-01's write_files_together: a power-out between the two files must be found
+    """Superseded: write_files_together: a power-out between the two files must be found
     at the next start too (GGF 2026-11-28; tests/test_liveops_account_restore.py)."""
     from nms_save_vault.core.liveops import panic
     assert "write_account_files" in panic._restore_accountdata.__code__.co_names
 
 
-# --- H-03: an upgrade killed before its marker leaves an empty store skeleton -----------------
+# --- an upgrade killed before its marker leaves an empty store skeleton -------------------------
 
 @pytest.fixture
 def legacy_vault(tmp_path, monkeypatch):
@@ -131,7 +130,7 @@ def test_a_store_folder_holding_anything_is_never_removed(legacy_vault):
     assert (vault.root / "store" / "objects" / "x").is_file()
 
 
-# --- H-04: a capture that raced a thinning is taken again, not failed as damaged --------------
+# --- a capture that raced a thinning is taken again, not failed as damaged ----------------------
 
 def test_a_capture_whose_shared_object_was_thinned_meanwhile_is_taken_again(tmp_path):
     vault = new_vault(tmp_path)
@@ -153,7 +152,7 @@ def test_a_capture_whose_shared_object_was_thinned_meanwhile_is_taken_again(tmp_
             assert store.objects.size_of(f.sha256) == f.size
 
 
-# --- M-07: a record that lost only its newline is counted ------------------------------------
+# --- a record that lost only its newline is counted ---------------------------------------------
 
 def test_an_organizer_record_without_its_newline_is_counted_not_reused(tmp_path):
     store = OrganizerStore(tmp_path, create=True)

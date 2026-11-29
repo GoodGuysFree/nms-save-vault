@@ -297,7 +297,7 @@ def test_no_dialog_and_no_browser_can_open_in_a_test(gui_app, dialogs):
     assert len(dialogs.take()) == 2            # the attempts were recorded, and all of them raised
 
 
-# --- the repair, cut off by a power-out (GGF 2026-11-28 rule 1, crash-safety audit gap 3) ------
+# --- the repair, cut off by a power-out (GGF 2026-11-28 rule 1) ------
 
 
 def _repair_cut(tmp_path, make_wgs_account, monkeypatch, *, after_write: bool):

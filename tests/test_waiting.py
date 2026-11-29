@@ -116,7 +116,7 @@ def test_a_slow_handler_is_logged_by_name(app, monkeypatch, caplog):
     assert "sluggish" in caplog.text and "slow:" in caplog.text
 
 
-# --- the indicator over every window of the app (GGF 2026-11-28; cursor audit: a Toplevel's
+# --- the indicator over every window of the app (GGF 2026-11-28: a Toplevel's
 # pointer is its own, so a dialog showed nothing while its worker job ran) ---------------------
 
 

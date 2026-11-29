@@ -295,7 +295,7 @@ def test_a_vault_without_a_journal_has_an_empty_history(tmp_path):
 
 def test_nms_save_vaults_own_view_marks_what_savecraft_made_and_nothing_it_only_copied(
         tmp_path):
-    """CL1.6: the organizer's rows and lines say "edited by NMS Savecraft" for a version an
+    """the organizer's rows and lines say "edited by NMS Savecraft" for a version an
     operation of it made, with or without Savecraft installed (only the records are read)."""
     from nms_save_vault.ui.organizer import detail, history, live, table, words
 

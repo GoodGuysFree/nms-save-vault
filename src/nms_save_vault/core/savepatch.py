@@ -309,8 +309,8 @@ def _member(body: bytes, q: int) -> tuple[str, int]:
 def _once_on_the_way(body: bytes, where: Where, end: int, cache: dict | None = None) -> None:
     """Refuse when a field on the way to the value at ``where`` (which ends at ``end``) is in
     its object twice: :func:`_child` finds the first, the JSON reader shows the last (review
-    R32a-1; c868987 refused such a save as it read it whole). The way there was read up to
-    each step; what follows it, to the end of the save, is read once here at C speed."""
+    R32a-1; the first patcher refused such a save as it read it whole). The way there was
+    read up to each step; what follows it, to the end of the save, is read once here at C speed."""
     starts = [_ws(body, 0)]
     for step in where:
         starts.append(_child(body, starts[-1], step, cache))

@@ -26,7 +26,7 @@ uv run nmsvault-cli status            # the command line
 
 ```pwsh
 uv run pytest                         # serial, about 7 minutes
-uv run --extra dev pytest -n 12       # parallel, about 45 s (-n auto can flake on a busy machine)
+uv run --extra dev pytest -n auto     # parallel, about a minute
 uv run pytest -m slow                 # the long ones: a read-only smoke test on real data, time budget
 uv run pytest -m killtest             # the kill tests (required before a release)
 ```

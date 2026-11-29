@@ -91,6 +91,7 @@ All data below is invented (a demo world, not anyone's saves).
 * [What's new](CHANGELOG.md), [version history](docs/version-history.md) and
   [known issues](docs/known-issues.md).
 * [For developers](docs/developers.md): running from source, the tests, the core library.
+* Want to help? See [Contributing](CONTRIBUTING.md).
 * Found a problem? [Open an issue](https://github.com/GoodGuysFree/nms-save-vault/issues).
 
 ## License

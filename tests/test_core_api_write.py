@@ -588,7 +588,7 @@ def test_an_interrupted_edit_with_a_damaged_record_can_be_left(world, monkeypatc
     session.plan_edit(_slot(world), UNITS, what="y")          # the folder is usable again
 
 
-# --- CL8: an app can tell cheaply that another one changed the vault -----------------------
+# --- an app can tell cheaply that another one changed the vault -----------------------
 
 
 def test_the_vault_stamp_moves_with_keeps_writes_undos_and_damage_never_with_a_look(world):
@@ -617,7 +617,7 @@ def test_the_vault_stamp_of_a_folder_that_is_no_vault_is_still_a_stamp(tmp_path)
     assert api.vault_stamp(tmp_path / "nowhere") == api.vault_stamp(tmp_path / "nowhere")
 
 
-# --- CL10: a core older than the vault's format never writes to it ------------------------
+# --- a core older than the vault's format never writes to it ------------------------
 
 
 NEWER_PARTS = ["store", "organizer", "journal"]
@@ -835,7 +835,7 @@ def test_a_marker_that_cannot_be_written_never_stops_a_write(world, monkeypatch)
 
 
 def test_a_write_waits_while_it_cannot_be_told_whether_the_game_runs(world, monkeypatch):
-    """NMS Save Vault asks its user then; an app's write is refused (Savecraft S11)."""
+    """NMS Save Vault asks its user then; an app's write is refused."""
     monkeypatch.setattr(safety, "is_game_running", lambda *a, **k: None)
     session = _session(world)
     plan = session.plan_edit(_slot(world), UNITS, what="units")
@@ -848,7 +848,7 @@ def test_a_write_waits_while_it_cannot_be_told_whether_the_game_runs(world, monk
 
 def test_settling_a_stopped_write_waits_too_while_the_game_cannot_be_checked(world, monkeypatch):
     """resolve() is a live write as well: an app may not agree for the user that the game is
-    closed (Savecraft S11)."""
+    closed."""
     session = _crashed_edit(world, monkeypatch)
     torn = {n: (world.live / n).read_bytes() for n in SLOT1}
     (item,) = [i for i in session.interrupted() if "back" in i.choices]
@@ -910,7 +910,7 @@ def _units_of(folder, slot):
 
 
 def test_two_saves_are_changed_as_one_write_and_undone_together(world):
-    """CL6: a move between saves takes from one and puts into the other in one operation."""
+    """a move between saves takes from one and puts into the other in one operation."""
     _json_other(world)
     session = api.open_live(world.vault_root, live_dirs=[world.live, world.other])
     a, b = _slot(world), api.slot_of(world.other, 3)
@@ -958,7 +958,7 @@ def test_crash_during_stops_a_write_where_named_and_the_next_session_finds_it(wo
 
 
 def test_a_failed_two_save_write_over_two_accounts_can_still_be_put_back(world, monkeypatch):
-    """Review CL6-3: slot 1 of two accounts in one write. Validation fails, then so does the
+    """Review 3: slot 1 of two accounts in one write. Validation fails, then so does the
     rollback. Recovery tells each account's files apart (they were keyed by slot number
     alone, so one account's own output read as a save the game wrote, and only "leave" was
     offered)."""
@@ -1000,7 +1000,7 @@ def test_a_failed_two_save_write_over_two_accounts_can_still_be_put_back(world, 
 
 
 def test_each_save_of_a_two_save_write_can_say_what_was_done_to_it(world):
-    """Review CL6-4: the source of a move is not "moved in from another save"."""
+    """Review 4: the source of a move is not "moved in from another save"."""
     _json_other(world)
     session = api.open_live(world.vault_root, live_dirs=[world.live, world.other])
     plan = session.plan_edits([(_slot(world), UNITS, None),
@@ -1018,7 +1018,7 @@ def test_each_save_of_a_two_save_write_can_say_what_was_done_to_it(world):
 
 
 def test_an_edit_never_asks_about_a_second_copy_of_its_playthrough(world):
-    """Review CL6-5: an edit, or a move between two saves of one playthrough, makes no new
+    """Review 5: an edit, or a move between two saves of one playthrough, makes no new
     copy of it; "a second copy makes two separate branches" is not asked."""
     for member, play, ts in ((0, 7000, T0 + 90), (1, 6900, T0 + 40)):
         body = b'{"' + K("SaveName").encode() + b'":"Main","m":%d}' % member
@@ -1035,7 +1035,7 @@ def test_an_edit_never_asks_about_a_second_copy_of_its_playthrough(world):
 
 
 def test_a_two_save_write_gone_stale_names_both_saves(world):
-    """Review CL6-5: the save that changed may be the second one; the text does not blame
+    """Review 5: the save that changed may be the second one; the text does not blame
     the first."""
     _json_other(world)
     session = api.open_live(world.vault_root, live_dirs=[world.live, world.other])
@@ -1108,7 +1108,7 @@ def test_the_undo_of_a_two_save_write_writes_the_saves_in_reverse_order(world):
     assert (_units_of(world.live, 1), _units_of(world.other, 3)) == (None, None)
 
 
-# --- milestone review 2 (1547391) ---------------------------------------------------------
+# --- milestone review 2 ---------------------------------------------------------
 
 
 def _progress(folder, slot, name, play, ident, units):
@@ -1282,7 +1282,7 @@ def test_a_written_op_that_cannot_be_finished_can_be_put_back(world, monkeypatch
 
 
 def test_quick_edits_of_the_same_size_are_each_read_as_they_are(world):
-    """Milestone review 2 (Savecraft #5): the save time is whole seconds, so two writes of
+    """Milestone review 2: the save time is whole seconds, so two writes of
     the same size within one second leave size and time alike; the scan cache took the
     second for the first, and every later edit was refused as "changed while it was read"."""
     session = _session(world)
@@ -1313,7 +1313,7 @@ def test_the_other_member_replaced_while_the_edit_is_made_is_never_written_over(
 
 def test_a_write_stopped_in_another_vault_is_named_where_its_records_are(world, tmp_path,
                                                                         monkeypatch):
-    """Review R7-3: an app wrote through another vault (Savecraft's S16: the chosen one could
+    """Review R7-3: an app wrote through another vault (the chosen one could
     not be reached, so the user started one in the default place) and stopped part-way. Back
     on the first vault, that write is told of: its records are in the other one, which is
     there; only it can finish or put it back (no choice here)."""

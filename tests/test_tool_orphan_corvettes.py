@@ -1,5 +1,6 @@
 """tools/orphan_corvettes: which corvette layouts the remover treats as orphans. The game finds a
-corvette's layout by the corvette's ship slot, in the layout's ``UserData`` (game-data research); the owner-time rule the tool used first is only a hint now."""
+corvette's layout by the corvette's ship slot, in the layout's ``UserData`` (game-data
+research); the owner-time rule the tool used first is only a hint now."""
 from __future__ import annotations
 
 import importlib.util

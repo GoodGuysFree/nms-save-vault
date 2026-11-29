@@ -657,8 +657,8 @@ class VersionStore:
 
     def _add(self, folder: Path, **kw) -> StoreEntry:
         """Capture and commit; once more when a thinning (another window or app) removed an
-        object this capture had found already kept, between finding it and the commit (audit
-        H-04: it failed as "damaged, Run Check vault"; nothing had been committed)."""
+        object this capture had found already kept, between finding it and the commit (it
+        failed as "damaged, Run Check vault"; nothing had been committed)."""
         try:
             return self._add_once(folder, **kw)
         except _Thinned:

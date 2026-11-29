@@ -362,7 +362,7 @@ def test_the_window_follows_the_theme(gui_app, world, opened, mode):
 def test_the_window_opens_over_the_main_window_with_the_list_focused(gui_app, world, opened):
     assert dialogs.over((100, 50, 1000, 600), (400, 300)) == (400, 150)
     assert dialogs.over((-1900, 0, 800, 600), (1000, 700)) == (-1900, 0)    # never off its left
-    main = tk.Toplevel(gui_app)                 # a main window that is on screen (off the owner's)
+    main = tk.Toplevel(gui_app)                 # a main window that is on screen
     main.geometry("1000x700")
     try:
         gui_app.update()

@@ -426,7 +426,7 @@ def cleanup_interrupted_upgrade(vault_root: str | Path) -> UpgradeResult | None:
 def _remove_empty_skeleton(root: Path) -> UpgradeResult | None:
     """An upgrade killed after it made ``store/`` (and ``store/state/``) but before it wrote
     ``upgrade.json`` leaves only those empty folders, which would make the vault read as a
-    damaged store for good (audit H-03). Only empty folders are removed, never a file."""
+    damaged store for good. Only empty folders are removed, never a file."""
     store = store_root(root)
     try:
         inside = sorted(p.name for p in store.iterdir()) if store.is_dir() else None

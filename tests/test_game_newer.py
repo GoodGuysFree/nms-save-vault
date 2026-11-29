@@ -64,7 +64,7 @@ def test_the_known_format_is_recorded_per_platform_with_the_container_kind():
 
 def test_steam_and_xbox_know_the_7_15_saves():
     """Patch day 2026-11-25: Steam build 26918301 (NMS.exe 186686) writes BaseVersion 4235, meta
-    format 2004 (NMS-Unpack savefields: 5 fields added, none removed or retyped). Xbox 7.15.0
+    format 2004 (game-data research: 5 fields added, none removed or retyped). Xbox 7.15.0
     is not the Steam build (INSTALLED.json same_release false), so its guard waited for an Xbox
     save from it (DESIGN.md, owner decision 2026-11-07): the owner's, 2026-11-26, is BaseVersion
     4235, meta format 2004, and decodes."""

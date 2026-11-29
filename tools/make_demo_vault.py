@@ -25,7 +25,8 @@ Options (combinable):
                   the vault" has something to keep.
 
 Refuses a target inside (or holding) the real HelloGames folders, the Packages folder, the
-app's own %LOCALAPPDATA% folder, or <vault copy>.
+app's own %LOCALAPPDATA% folder, or a folder NMSVAULT_TEST_PROTECTED names (your own
+copies of your saves; separated as in PATH).
 """
 from __future__ import annotations
 
@@ -73,7 +74,8 @@ def _norm(path: str | Path) -> str:
 
 
 def forbidden_roots() -> list[str]:
-    roots = [r"<vault copy>"]
+    roots = [p for p in os.environ.get("NMSVAULT_TEST_PROTECTED", "").split(os.pathsep)
+             if p.strip()]
     appdata, local = REAL_ENV["APPDATA"], REAL_ENV["LOCALAPPDATA"]
     if appdata:
         roots.append(os.path.join(appdata, "HelloGames"))

@@ -119,7 +119,7 @@ def test_a_base_from_a_file_with_ownership_data_or_no_type_is_refused():
 
 
 def test_a_settlement_from_another_save_takes_the_target_player_s_owner():
-    """game-data research a settlement state is the player's by its owner block (UID,
+    """Game-data research: a settlement state is the player's by its owner block (UID,
     LID; a same-user copy keeps the UID): rehomed makes it the target's as for a base."""
     state = obfuscated({"SeedValue": "0x1234", "UniqueId": "1234", "Name": "Haven",
                         "Owner": {**OTHER, "TS": 0}, "Population": 30})

@@ -1,4 +1,4 @@
-"""Review R32a of the save patcher c868987..a5e4e4f (2026-11-17), every finding proven by a
+"""Review R32a of the save patcher (2026-11-17), every finding proven by a
 probe that failed: a field twice on the way to an edit (the patcher edited the first copy,
 the JSON reader shows the last, and the proof of the changed part did not see it); a body
 changed in place read through an old text view; span and value_bytes keeping the text view;
@@ -30,7 +30,7 @@ def tree(body: bytes):
 
 def test_a_field_twice_at_the_root_on_the_way_to_an_edit_is_refused():
     """PlayerStateData twice: the reader (last wins) shows the second copy, the patcher found
-    the first. c868987 refused this save; so must the patch of the changed part only."""
+    the first. The first patcher refused this save; so must the patch of the changed part only."""
     body = b"{" + k("PlayerStateData") + b":{" + k("Units") + b":1}," + \
         k("PlayerStateData") + b":{" + k("Units") + b":2}}"
     with pytest.raises(sp.PatchRefused, match="twice"):

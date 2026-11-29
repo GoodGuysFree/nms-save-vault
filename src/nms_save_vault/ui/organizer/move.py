@@ -1,6 +1,6 @@
 """The Move to live dialog (D6 2.4 and 3.6, U14): put a version of a save file into a live slot.
 
-The web mockup's layout, built in Tk: two boxes (green: what comes IN, amber: what goes OUT
+D6's layout, built in Tk: two boxes (green: what comes IN, amber: what goes OUT
 of the slot, with the same two colours on the picked rows and the ``IN`` / ``OUT`` tags of
 "Your pick"), the account switch, the fifteen slots, "What you are putting in" on the
 right, "What will happen" (the plan's paragraph and its warnings by severity, the

@@ -1,4 +1,4 @@
-"""The History window (D6 2.5, 3.4; U24): one save file's history on the web mockup's layout.
+"""The History window (D6 2.5, 3.4; U24): one save file's history on D6's layout.
 
 A header with the legend, a left card (Key / All, "How it is linked", the table with its lane
 images, the branch tips) and a right panel for the selected version. Only what the app recorded

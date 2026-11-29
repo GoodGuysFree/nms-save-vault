@@ -14,7 +14,7 @@ from .test_review_r26 import _stopped_in_other_vault
 def test_r27_7_a_write_open_in_a_vault_no_longer_at_its_path_is_told_as_held_by_the_vault_there(
         world, tmp_path, monkeypatch):
     """_missing_vaults takes the vault at the marker's path for the marker's vault: it never
-    compares that vault's id with the marker's. Since c618ca8 an op its (readable) journal
+    compares that vault's id with the marker's. Since then an op its (readable) journal
     does not hold is told as "its records are in that vault. Open that vault ... to finish it"
     (rec None was skipped before). When another vault stands at that path (a vault made anew
     there, a drive letter that now names another drive), that vault has no record of the op:
@@ -34,7 +34,7 @@ def test_r27_7_a_write_open_in_a_vault_no_longer_at_its_path_is_told_as_held_by_
 
 
 def test_r27_3_a_base_made_another_save_s_player_s_takes_no_server_id():
-    """game-data research RID is an uploaded base's server id; a copy sets it empty
+    """Game-data research: RID is an uploaded base's server id; a copy sets it empty
     (as PlatformToken: empty on every own base)."""
     from nms_save_vault.core.testing import obfuscated
 

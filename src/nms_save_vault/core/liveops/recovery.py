@@ -232,7 +232,7 @@ def _pending(ctx: OpContext) -> list[RecoveryItem]:
                                       ("forward", "leave"), XBOX_ACCOUNT_TEXT + " " + GAME_TEXT,
                                       _local(rec.started)))
             continue
-        if rec.kind == INDEX_REPAIR:            # one file, the Xbox index (gap 3)
+        if rec.kind == INDEX_REPAIR:            # one file, the Xbox index
             item = _index_repair_pending(ctx, rec)
             if item is not None:
                 items.append(item)

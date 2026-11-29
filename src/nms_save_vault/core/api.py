@@ -200,7 +200,7 @@ def create_vault(vault_root: str | Path | None = None, *,
     Save Vault upgrades one, when its user asks) and :class:`StoreUnavailable` when the folder
     cannot be made, or when the vault NMS Save Vault chose cannot be found (its drive not
     connected): no other vault is started then, unless the user chose to start this one
-    instead (``chosen_missing_ok``; Savecraft's S16 question)."""
+    instead (``chosen_missing_ok``)."""
     chosen = state.chosen_vault()
     missing = chosen is not None and not chosen.is_dir()
     # a vault started instead of a missing chosen one goes to the default place, never to
@@ -566,7 +566,7 @@ def _notices(warnings) -> tuple[Notice, ...]:
 
 
 #: What NMS Save Vault asks its user about but an app's write is refused for: an app writes
-#: only while the game is known to be closed (Savecraft S11).
+#: only while the game is known to be closed.
 _APP_BLOCKS = frozenset({"GAME_STATE_UNKNOWN"})
 
 

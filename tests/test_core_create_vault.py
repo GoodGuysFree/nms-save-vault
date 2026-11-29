@@ -1,4 +1,4 @@
-"""core.api CL9: an app started without NMS Save Vault (Savecraft) starts the vault where NMS
+"""core.api: an app started without NMS Save Vault (Savecraft) starts the vault where NMS
 Save Vault looks for it, laid out as NMS Save Vault lays out a vault it creates, so that the
 first edit goes through it and a later NMS Save Vault takes it as its own."""
 from __future__ import annotations
@@ -94,7 +94,7 @@ def test_an_unreachable_chosen_vault_is_waited_for_never_replaced(machine):
 
 
 def test_the_user_may_start_another_vault_while_the_chosen_one_cannot_be_found(machine):
-    """S16 (GGF, 2026-11-09): Savecraft asks "Connect the drive and press Retry, or start a new
+    """GGF, 2026-11-09: Savecraft asks "Connect the drive and press Retry, or start a new
     vault in the default place?"; when the user chooses the new one, it is started there."""
     import json
     tmp_path, _live = machine

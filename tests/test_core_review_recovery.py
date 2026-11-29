@@ -1,4 +1,4 @@
-"""The core review of 2026-11-28 (baseline 7f498a8): what it found in the crash safety of
+"""The core review of 2026-11-28: what it found in the crash safety of
 restores and vault copies, each proven here before it was fixed (GGF 2026-11-28: "prove each
 claim the reviewers make before fixing").
 

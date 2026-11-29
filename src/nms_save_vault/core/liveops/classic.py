@@ -200,14 +200,14 @@ def _restore_and_follow(ctx: OpContext, plan, op: str, allow_game_running: bool,
         if kept:
             result.warnings.append(kept)
     if restore_accountdata:
-        # journaled (gap 1); the slots are restored already, so a failure is said, not raised
+        # journaled; the slots are restored already, so a failure is said, not raised
         rolled = panic.write_account_files(ctx, ref, entry.id, op_id=follow)
         if rolled.status != "done":
             result.warnings.append(rolled.text)
     elif ref.platform == "steam":
         theirs = panic.account_files(ctx, entry.id)
         if follow is not None:
-            # a folder with none of its own gets the backup's, as one journaled op (gap 2)
+            # a folder with none of its own gets the backup's, as one journaled op
             given = panic.write_account_files(ctx, ref, entry.id, only_if_missing=True,
                                               op_id=follow)
             if given.status != "done":
@@ -274,7 +274,7 @@ def _repair_locked(ctx, ref, vault, entry, live_dir: Path, raw: bytes, why: str)
         "targets": [jr.target_json(ref.target(1))], "sources": [None], "undo_of": None,
         "note": "containers.index damaged", "confirmed": [], "plan_digest": ""})
     def recorded(repaired: bytes) -> None:
-        # before the index is written: a cut-off repair is then found (GGF 2026-11-28, gap 3).
+        # before the index is written: a cut-off repair is then found (GGF 2026-11-28).
         # The target is no slot's, so an older core only offers to leave it.
         # The folder by its path: a damaged index names no slot that resolves.
         jr.append(ctx, op_id, "writing", {"targets": [{"index": {

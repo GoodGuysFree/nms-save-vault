@@ -156,7 +156,7 @@ def _slot_member(identifier: str) -> tuple[int, int] | None:
 @dataclass
 class XboxBlobInfo:
     """The wgs on-disk identity of one save, captured read-only so a future writer can
-    rewrite it in place (see the Xbox read-write study). ``None`` on Steam members."""
+    rewrite it in place. ``None`` on Steam members."""
 
     identifier: str              # e.g. "Slot3Manual" / "AccountData"
     directory: Path              # <wgs>/<DIRGUID>

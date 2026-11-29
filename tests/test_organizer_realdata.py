@@ -7,8 +7,8 @@ release plan decision 6: "If the test is guaranteed read-only (by copying the re
 / real vault aside and using the temp copy) - I don't care how many they read"). It opens the
 organizer read-only (no journal, no notes, no catalog tidying, the scan cache in memory),
 checks only what holds for any vault, and checks afterwards that no file in the real vault,
-the live folders, the app's own folder or the safety backup changed: not one added, removed,
-resized or touched.
+the live folders, the app's own folder or the folders NMSVAULT_TEST_PROTECTED names changed:
+not one added, removed, resized or touched.
 """
 from __future__ import annotations
 
@@ -29,9 +29,7 @@ from nms_save_vault.core.organizer.notes import read_notes
 from nms_save_vault.core.organizer.readmodel import ReadModel
 from nms_save_vault.core.state import Source
 
-from .conftest import chunked, steam_save
-
-SAFETY_BACKUP = Path(r"<safety backup>")
+from .conftest import PROTECTED, chunked, steam_save
 
 
 def _fingerprint(root: Path) -> dict[str, tuple[int, int]]:
@@ -94,7 +92,7 @@ def _copied(root: Path, sources: list, dest: Path) -> tuple[Path, list, list[Pat
 @pytest.mark.slow
 def test_the_owners_vault_read_only(capsys, tmp_path):
     real_root, real_sources = _real_setup()
-    watched = [real_root, *(Path(s.path) for s in real_sources), SAFETY_BACKUP]
+    watched = [real_root, *(Path(s.path) for s in real_sources), *PROTECTED]
     local = os.environ.get("LOCALAPPDATA")
     if local:
         watched.append(Path(local) / "NMSSaveVault")

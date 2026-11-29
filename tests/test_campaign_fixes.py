@@ -1,4 +1,4 @@
-"""Bugs found by running the demo campaign: stale "not indexed yet" in History and Compare,
+"""Bugs found with the demo vault: stale "not indexed yet" in History and Compare,
 a raw dict in the deep detail, a duplicated Where block after a move, tiny sizes shown as 0.0 GB,
 and a menu that does not exist in two messages."""
 from __future__ import annotations

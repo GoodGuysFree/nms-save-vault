@@ -1,4 +1,4 @@
-"""The app-side review of 2026-11-28 (baseline 7f498a8), each finding proven here before it
+"""The app-side review of 2026-11-28, each finding proven here before it
 was fixed (GGF 2026-11-28: "prove each claim the reviewers make before fixing")."""
 from __future__ import annotations
 

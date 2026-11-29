@@ -1,6 +1,5 @@
-"""The LZ4 C library (lz4 4.4.5, BSD, shipped inside the kits on the lz4-accel branch,
-2026-11-23) does the block work when it is there; the pure-Python code is the fallback and is
-chosen with NMSVAULT_PURE_LZ4=1. Either way the checks are the same: a block that decodes to
+"""The LZ4 C library (lz4 4.4.5, BSD, shipped inside the kits) does the block work when it is
+there; the pure-Python code is the fallback and is chosen with NMSVAULT_PURE_LZ4=1. Either way the checks are the same: a block that decodes to
 more than it declares, or runs past its end, is refused, every block keeps the format's end
 rules, and a save compressed is decoded back and compared before it is used."""
 from __future__ import annotations

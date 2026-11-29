@@ -308,7 +308,7 @@ def test_the_account_data_a_restore_brings_back_is_written_under_the_live_op_loc
 
 
 # --- the backup's Xbox account data given to an account with none, cut off by a power-out ------
-# (GGF 2026-11-28 rule 1, crash-safety audit gap 4: the index and its xgs mirror both written)
+# (GGF 2026-11-28 rule 1: the index and its xgs mirror both written)
 
 _XBOX_SAVES = [("Slot1Auto", '{"a":1}', "One", "", 100, 1000),
                ("Slot2Auto", '{"b":2}', "Two", "", 200, 2000)]

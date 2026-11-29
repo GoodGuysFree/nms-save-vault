@@ -23,9 +23,8 @@ uv.lock
 state.json
 accounts.ini
 
-# local agent state (local store MCP store)
-.claude/local store.db*
-.claude/settings.local.json
+# local tool state
+.claude/
 
 # OS / editors
 .DS_Store

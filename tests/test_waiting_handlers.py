@@ -1,5 +1,5 @@
 """Every handler that can keep the window waiting a second or more on a slow computer shows the
-busy pointer while it works (GGF 2026-11-23; the inventory of 2026-11-23: App.refresh scans
+busy pointer while it works (GGF 2026-11-23: App.refresh scans
 every live folder on the window's thread and about fifteen handlers reach it)."""
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from nms_save_vault.ui.organizer import correct, histhooks, history, notes, tabl
     table.OrganizerTable.set_model,
     view.OrganizerView._scanned,              # a scan lands: every table and window
     history.HistoryWindow.set_model,          # the graph of every version
-    # the audit of 2026-11-28 (GGF: "go over the entire UI of SV and add the same")
+    # GGF: "go over the entire UI of SV and add the same"
     history.HistoryWindow.show,               # another save file's graph
     history.HistoryWindow.set_mode,           # Key versions / All: every row drawn again
     history.HistoryWindow.toggle_run,         # a run opened or closed: the same
@@ -99,7 +99,7 @@ def test_a_check_for_updates_asked_for_shows_it_until_the_answer(gui_app, monkey
     assert answered == [False] and str(gui_app.cget("cursor")) == ""
 
 
-# --- a message never waits under the busy pointer (the audit of 2026-11-28) ------------------
+# --- a message never waits under the busy pointer ------------------------------------------
 
 
 def test_rescan_says_a_settings_save_failure_after_the_wait(gui_app, monkeypatch, dialogs):
@@ -130,7 +130,7 @@ def test_a_refresh_the_index_asks_for_never_holds_the_window():
     assert getattr(table.OrganizerTable.refresh, "__wrapped__", None) is None
 
 
-# --- work away from the window the owner waits for (the audit of 2026-11-28) -----------------
+# --- work away from the window the owner waits for -----------------------------------------
 
 
 class _Deep:
