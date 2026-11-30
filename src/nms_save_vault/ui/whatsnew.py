@@ -22,8 +22,9 @@ NO_NOTES = "There are no notes for this version."
 
 
 def notes_for(version: str) -> str | None:
-    """The notes for ``version``, or None when the changelog has no release of it."""
-    releases = changelog.releases()
+    """The notes for ``version`` (a core-only release's are its app release's), or None when
+    the changelog has no release of it."""
+    releases, version = changelog.releases(), changelog.app_release(version)
     at = next((i for i, r in enumerate(releases) if r.version == version), None)
     if at is None:
         return None

@@ -69,7 +69,12 @@ def test_the_notes_point_to_the_changelog():
 def test_this_version_has_notes():
     """A release writes its changelog section and copies it into the app (RELEASING.md step 1)."""
     notes = whatsnew.notes_for(__version__)
-    assert notes and notes.startswith(f"Version {__version__} (")
+    assert notes and notes.startswith(f"Version {changelog.app_release(__version__)} (")
+
+
+def test_a_core_only_version_shows_its_app_release_s_notes(sample):
+    """A core-only release (X.Y.Z.N, GGF 2026-11-30) has no changelog section of its own."""
+    assert whatsnew.notes_for("9.9.8.1") == whatsnew.notes_for("9.9.8")
 
 
 def test_shown_the_first_time_a_version_starts(sample):

@@ -240,6 +240,8 @@ Before saying "done":
   when a platform's support changes; the test count in `docs/developers.md` (the real
   `uv run pytest` total, never a guess); on a release, `docs/version-history.md` and every
   version marker (`VERSION`, `src/nms_save_vault/__init__.py`, `pyproject.toml`, the kit
-  filenames in `README.md` and `docs/install.md`).
+  filenames in `README.md` and `docs/install.md`). A core-only release (`X.Y.Z.N`, for an app
+  that shares the vault, GGF 2026-11-30) changes only `VERSION`, `__init__.py` and
+  `pyproject.toml`, and its change waits under Unreleased (RELEASING.md, "A core-only release").
 - Treat anything under `archive/` (if present) as stale and superseded by the source code
   and these rules; do not rely on it for current behavior.

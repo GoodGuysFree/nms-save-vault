@@ -24,7 +24,13 @@ def test_the_app_s_copy_is_the_changelog_word_for_word():
 
 
 def test_the_newest_release_is_this_version():
-    assert changelog.releases()[0].version == __version__
+    assert changelog.releases()[0].version == changelog.app_release(__version__)
+
+
+def test_a_core_only_release_belongs_to_its_app_release():
+    """A core-only release (GGF 2026-11-30) numbers X.Y.Z.N and adds no changelog section."""
+    assert changelog.app_release("0.6.5.1") == "0.6.5"
+    assert changelog.app_release("0.6.5") == "0.6.5"
 
 
 def test_every_release_has_short_highlights():

@@ -61,6 +61,12 @@ def releases() -> list[Release]:
             for version, date, items in found]
 
 
+def app_release(version: str) -> str:
+    """The app release a version belongs to: a core-only release (``X.Y.Z.N``, GGF
+    2026-11-30) adds no section of its own, so it is ``X.Y.Z``'s."""
+    return ".".join(version.split(".")[:3])
+
+
 def heading(release: Release) -> str:
     return f"Version {release.version} ({release.date})"
 

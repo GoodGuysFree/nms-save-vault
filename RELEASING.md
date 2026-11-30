@@ -147,6 +147,34 @@ The asset filename becomes the public download name, so keep the `-vX.Y.Z` suffi
 QuickStart link in the README points at `/releases/latest`, so it always resolves to the
 newest release automatically.
 
+## A core-only release
+
+When an app that shares the vault (NMS Savecraft) needs a change in the core that does not
+change NMS Save Vault for its users, release the core library alone (GGF 2026-11-30):
+
+1. **Number:** the app version with a fourth part: after app 0.6.5 come core 0.6.5.1, 0.6.5.2,
+   and so on; the next app release, 0.6.6, is newer than all of them. Set it in the same three
+   places as step 1 (`VERSION`, `__init__.py`, `pyproject.toml`). Put the change under
+   `## Unreleased` in `CHANGELOG.md`: it ships in the next app release's notes. No version
+   history row, no kit names, no What's new (a core-only version shows its app release's).
+2. **Test:** step 2 as it is, the kill tests included. The core is where the save safety is.
+3. **Build:** step 3c only (`build_core.py`), and stage the wheel in `releases\`.
+4. **Commit and push:** `release: core X.Y.Z.N`, naming the files.
+5. **Publish** the wheel alone, never as Latest, so the in-app updater and the README's
+   download link (both follow the Latest release) never offer it:
+
+```pwsh
+gh release create core-vX.Y.Z.N `
+  releases\nms_save_vault_core-X.Y.Z.N-py3-none-any.whl `
+  -R GoodGuysFree/nms-save-vault `
+  --target main `
+  --latest=false `
+  --title "Core X.Y.Z.N" `
+  --notes "<what changed, API_VERSION, the wheel's SHA-256>"
+```
+
+Then give the app that asked for it the wheel's name and SHA-256, and the API version.
+
 ## Notes
 
 - Binaries are distributed **only** as GitHub Release assets, never committed — `releases/`
