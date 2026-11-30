@@ -77,7 +77,8 @@ def test_no_index_code_names_a_denied_field_outside_the_privileged_reader():
                 "owner_platform", "owner_time", "DENIED",
                 "is_base", "save_owner", "rehome",      # owner rewrites of copies (GGF 2026-11-09)
                 "owner_base", "owned",                  # and of a file's corvette (2026-11-10)
-                "is_settlement")                        # and of a settlement
+                "is_settlement",                        # and of a settlement
+                "player_name", "_newest_name")          # the name, shown only (2026-11-30)
             if not allowed:
                 offenders.append(f"{path.name}:{line} {literal}")
     assert offenders == []

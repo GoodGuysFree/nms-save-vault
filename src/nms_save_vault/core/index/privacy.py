@@ -5,8 +5,9 @@ Base ``Owner`` blocks, discovery ``OWS``, pet ``SenderData``, ``UsedDiscoveryOwn
 index processes none of them (owner decision: no ownership ids), so none can be cached.
 :func:`nodes.get` refuses any path through a :data:`DENIED` name; the exceptions are
 :func:`owner_platform`, which reads a base's platform code ("ST", "XB", ...) and nothing else,
-:func:`owner_time`, which reads the owner block's timestamp and nothing else, and
-:func:`rehome`, which gives a base record copied from another save of the same user the owner
+:func:`owner_time`, which reads the owner block's timestamp and nothing else,
+:func:`player_name`, which hands the save's own player's name to the caller to show and keeps
+it nowhere (GGF 2026-11-30, for NMS Savecraft's titles), and :func:`rehome`, which gives a base record copied from another save of the same user the owner
 of the save it goes into (GGF, 2026-11-09: "these are save files of the same user ... ids stay
 inside"): the ids are moved inside the core and never handed out.
 """
@@ -177,3 +178,55 @@ def rehome(record: dict, owner: dict) -> dict:
         if isinstance(out.get(key(name)), str) and out[key(name)]:
             out[key(name)] = ""
     return out
+
+
+#: The platform codes ``UsedDiscoveryOwnersV2`` names a save's platforms by (game-data research).
+NAME_PLATFORMS = {"steam": "ST", "gog": "GX", "xbox": "XB"}
+
+
+def player_name(root: object, ptk: str) -> str | None:
+    """The name the game stamped on the save's own player's records, for display only, or None.
+
+    The player is the ``UsedDiscoveryOwnersV2`` entry (``CommonStateData``) of platform ``ptk``,
+    or the only entry. The name (``USN``) is the newest (``TS``) of that player's discovery
+    records (``OWS``) that has one, else of its bases, else of its settlements (``Owner``), in
+    either context (game-data research, the record "likely"). The name is never kept."""
+    if not isinstance(root, dict):
+        return None
+    common = root.get(key("CommonStateData"))
+    entries = common.get(key("UsedDiscoveryOwnersV2")) if isinstance(common, dict) else None
+    entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    mine = [e for e in entries if e.get(key("PTK")) == ptk]
+    player = mine[0] if mine else entries[0] if len(entries) == 1 else None
+    uid = player.get(key("UID")) if player is not None else None
+    if not isinstance(uid, str) or not uid:
+        return None
+    records = _listed(_at(root, "DiscoveryManagerData", "DiscoveryData-v1", "Store", "Record"))
+    psds = [_at(root, ctx, "PlayerStateData") for ctx in ("BaseContext", "ExpeditionContext")]
+    bases = [b for p in psds for b in _listed(_at(p, "PersistentPlayerBases"))]
+    settlements = [s for p in psds for s in _listed(_at(p, "SettlementStatesV2"))]
+    return (_newest_name([_at(r, "OWS") for r in records], uid)
+            or _newest_name([_at(b, "Owner") for b in bases], uid)
+            or _newest_name([_at(s, "Owner") for s in settlements], uid))
+
+
+def _at(node: object, *names: str) -> object:
+    for name in names:
+        node = node.get(key(name)) if isinstance(node, dict) else None
+    return node
+
+
+def _listed(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
+def _newest_name(blocks: list, uid: str) -> str | None:
+    """The name (``USN``) of the newest (``TS``) of the owner ``blocks`` of ``uid`` with one."""
+    named = []
+    for block in blocks:
+        if not isinstance(block, dict) or block.get(key("UID")) != uid:
+            continue
+        name, ts = block.get(key("USN")), block.get(key("TS"))
+        if isinstance(name, str) and name.strip():
+            named.append((ts if isinstance(ts, int) and not isinstance(ts, bool) else -1, name))
+    return max(named, key=lambda tn: tn[0])[1] if named else None

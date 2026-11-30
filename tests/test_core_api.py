@@ -86,6 +86,7 @@ PINNED = {
     "known_game_version": ("function", "(member: 'MemberView', *, platform: 'str') -> 'bool'"),
     "read_account": ("function", "(folder: 'str | Path') -> 'dict | None'"),
     "owner_time": ("function", "(base: 'object') -> 'int | None'"),
+    "player_name": ("function", "(root: 'dict', platform: 'str') -> 'str | None'"),
     "owned": ("function", "(entry: 'object', target: 'dict', context: 'str' = 'base', *, "
                           "made: 'int', platform: 'str | None' = None) -> 'bytes'"),
     "rehomed": ("function", "(entry: 'object', target: 'dict', context: 'str' = 'base', *, "

@@ -7,6 +7,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- Apps sharing the vault can show the player's name.
+  The core library gives the name the game stamped on the save's own player
+  (`player_name()`), to show only, as the game shows it in a title; the core keeps it
+  nowhere. Additive: the core's API version stays 1. First released as core 0.6.5.1.
+
 ## 0.6.5 - 2026-11-30
 
 - Help > Changelog shows what changed in every release.

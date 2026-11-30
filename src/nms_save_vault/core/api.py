@@ -126,7 +126,7 @@ __all__ = [
     # what is in a save
     "CtxInput", "DecodedSave", "SaveDecodeError", "SaveInput", "contexts_of", "decode_save",
     "PrivacyError", "get", "items", "known_game_version", "playthrough_of", "read_member",
-    "owned", "owner_time", "read_account", "rehomed",
+    "owned", "owner_time", "player_name", "read_account", "rehomed",
     "UNLOCK_LISTS", "UnlockPlan",
     "Inventory", "Slot", "SpecialSlot", "inventories_of",
     "ASSET_KINDS", "ASSET_VOLATILE", "Asset", "INDEX_VERSION", "assets_of", "state_of",
@@ -343,6 +343,18 @@ def owner_time(base: object) -> int | None:
     seconds), or None: a time, never an id or a name (the rest of the block stays closed to
     :func:`get`). It ties an old corvette interior to its corvette by time."""
     return privacy.owner_time(base)
+
+
+def player_name(root: dict, platform: str) -> str | None:
+    """The name of the save's own player (the decoded save ``root``), as the game stamped it on
+    their records, or None when none carries one. ``platform`` is the save's: "steam", "gog",
+    "xbox", or the game's code for it ("ST", "GX", "XB"); another value raises ``ValueError``.
+    For display only, as the game puts it in a title's %NAME%: never keep it (in a file, a
+    cache or an index), as the core keeps it nowhere."""
+    codes = privacy.NAME_PLATFORMS
+    if platform not in codes and platform not in codes.values():
+        raise ValueError(f"platform {platform!r} is not one of {(*codes, *codes.values())}")
+    return privacy.player_name(root, codes.get(platform, platform))
 
 
 def read_account(folder: str | Path) -> dict | None:
