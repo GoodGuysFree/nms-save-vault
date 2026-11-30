@@ -1,11 +1,18 @@
 # Changelog
 
 What changed in each release of NMS Save Vault. Each bullet is a highlight, word for word what
-the app shows the first time that version starts (Help > What's new in this version); the
-indented lines under a bullet add detail. Releases before 0.5.0 are in the
+the app shows the first time that version starts (Help > What's new); the indented lines under
+a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 are in the
 [version history](docs/version-history.md).
 
 ## Unreleased
+
+- Help > Changelog shows what changed in every release.
+  Each release under its own heading, with the detail under each highlight.
+- What's new now shows the last three versions.
+  The first time a new version starts, it shows the highlights of this version and the two
+  before it, each under its version number, so an update that skipped a version still says
+  what that one changed. Help > What's new shows them again.
 
 ## 0.6.4 - 2026-11-28
 

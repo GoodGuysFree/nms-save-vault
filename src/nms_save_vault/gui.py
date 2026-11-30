@@ -45,7 +45,7 @@ from .ui.organizer.panic import PanicDialog
 from .ui.organizer.vaultwin import VaultEnv, VaultWindow, needs_attention
 from .ui.organizer.view import OrganizerView
 from .ui import thinning as thin_words
-from .ui import whatsnew
+from .ui import changelog, whatsnew
 from .ui.settings import SettingsWindow
 from .ui.thinning import ThinWindow
 from .ui.themeaware import ThemeRegistry
@@ -696,6 +696,7 @@ class App(tk.Tk):
         about = menu("Help")
         about.add_command(label="Help", command=self.on_help, accelerator="F1", underline=0)
         about.add_command(label=whatsnew.MENU_LABEL, command=self.on_whats_new, underline=0)
+        about.add_command(label=changelog.MENU_LABEL, command=self.on_changelog, underline=0)
         about.add_command(label="About NMS Save Vault", command=self.on_about, underline=0)
         # The native bar is the default (OS look, screen readers, the global bar on macOS).
         # Windows draws it light whatever the theme, so in the dark theme there - and only
@@ -3214,8 +3215,16 @@ class App(tk.Tk):
         )
 
     def on_help(self) -> None:
+        self._reading_window("NMS Save Vault - Help",
+                             lambda txt, _palette: txt.insert("1.0", HELP_TEXT))
+
+    def on_changelog(self) -> None:
+        self._reading_window("NMS Save Vault - Changelog", changelog.fill)
+
+    def _reading_window(self, title: str, fill) -> None:
+        """A scrolled, read-only text with a Close button; ``fill(text, palette)`` writes it."""
         win = tk.Toplevel(self)
-        win.title("NMS Save Vault - Help")
+        win.title(title)
         win.transient(self)
         close = ttk.Button(win, text="Close", command=win.destroy)
         close.pack(side=tk.BOTTOM, pady=px(6))
@@ -3230,7 +3239,7 @@ class App(tk.Tk):
         )
         txt.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         vsb.config(command=txt.yview)
-        txt.insert("1.0", HELP_TEXT)
+        fill(txt, p)
         txt.configure(state="disabled", takefocus=True)
         # A read-only Text keeps the keyboard focus, and these keys scroll it.
         for key, args in (("<Up>", (-1, "units")), ("<Down>", (1, "units")),

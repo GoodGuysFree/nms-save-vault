@@ -433,6 +433,7 @@ def test_help_the_wait_window_and_the_tooltip(gui_app, mode):
     from nms_save_vault.ui.tooltip import Tooltip
 
     gui_app.on_help()
+    gui_app.on_changelog()
     helps = [w for w in gui_app.winfo_children() if isinstance(w, tk.Toplevel)]
     wait = gui_app._busy("Working...")
     tree = gui_app.live_tree

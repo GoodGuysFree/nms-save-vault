@@ -1,73 +1,91 @@
-"""What's new: the release's summary pops up once, the first time a version starts (GGF
+"""What's new: the summary of changes pops up once, the first time a version starts (GGF
 2026-11-21: "when a user runs a version for the first time (or after an update) - pop up the
-summary of changes in that release")."""
+summary of changes in that release"), with the last few versions under their headings (GGF
+2026-11-30: "include the last 2-3 versions, with version headings")."""
 from __future__ import annotations
 
 import pytest
 
 from nms_save_vault import __version__
-from nms_save_vault.ui import whatsnew
+from nms_save_vault.ui import changelog, whatsnew
+
+SAMPLE = """\
+## 9.9.9 - 2030-04-01
+
+- Newest thing.
+  Its detail.
+
+## 9.9.8 - 2030-03-01
+
+- Fixed: a thing.
+- Another thing.
+
+## 9.9.7 - 2030-02-01
+
+- Older thing.
+
+## 9.9.6 - 2030-01-01
+
+- Oldest thing.
+"""
 
 
-def test_the_notes_are_for_this_version():
-    """A release bumps the version and writes its notes together (RELEASING.md step 1): notes
-    left from the last release would otherwise never show, or show under the wrong version."""
-    assert whatsnew.NOTES_VERSION == __version__
-    assert whatsnew.NOTES.strip()
+@pytest.fixture
+def sample(monkeypatch):
+    monkeypatch.setattr(changelog, "TEXT", SAMPLE)
 
 
-def _changelog_bullets(version: str) -> list[str]:
-    """The top-level bullets of ``version``'s section of CHANGELOG.md (its detail is indented)."""
-    from pathlib import Path
-
-    text = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
-    bullets, inside = [], False
-    for line in text.splitlines():
-        if line.startswith("## "):
-            inside = line[3:].split(" ")[0] == version
-        elif inside and line.startswith("- "):
-            bullets.append(line)
-    return bullets
-
-
-def test_the_notes_are_the_changelog_s_highlights_word_for_word():
-    """GGF 2026-11-26: the notes are "a bullet list of the highlights", and the changelog file
-    has the same bullets, with a little more detail under each."""
-    bullets = [ln for ln in whatsnew.NOTES.strip().splitlines()]
-    assert bullets and all(ln.startswith("- ") for ln in bullets)
-    assert bullets == _changelog_bullets(whatsnew.NOTES_VERSION)
+def test_the_notes_are_this_version_and_the_two_before_it_under_headings(sample):
+    assert whatsnew.notes_for("9.9.9") == (
+        "Version 9.9.9 (2030-04-01)\n"
+        "- Newest thing.\n"
+        "\n"
+        "Version 9.9.8 (2030-03-01)\n"
+        "- Fixed: a thing.\n"
+        "- Another thing.\n"
+        "\n"
+        "Version 9.9.7 (2030-02-01)\n"
+        "- Older thing.\n"
+        "\n"
+        f"{whatsnew.MORE}"
+    )
 
 
-def test_each_highlight_is_one_short_line():
-    """GGF 2026-11-26: "much shorter per bullet"."""
-    for line in whatsnew.NOTES.strip().splitlines():
-        assert len(line) <= 60, line
-    assert len(whatsnew.NOTES.strip().splitlines()) <= 7
+def test_an_older_version_shows_the_ones_before_it_and_no_newer(sample):
+    notes = whatsnew.notes_for("9.9.7")
+    assert notes.startswith("Version 9.9.7 (2030-02-01)\n- Older thing.\n\nVersion 9.9.6")
+    assert "9.9.8" not in notes and "9.9.9" not in notes
 
 
-def test_shown_the_first_time_a_version_starts(monkeypatch):
-    monkeypatch.setattr(whatsnew, "NOTES_VERSION", "9.9.9")
-    monkeypatch.setattr(whatsnew, "NOTES", "- something new")
-    assert whatsnew.to_show({}, "9.9.9") == "- something new"                   # a new install
-    assert whatsnew.to_show({whatsnew.SEEN_KEY: "9.9.8"}, "9.9.9") == "- something new"  # an update
+def test_the_first_release_shows_alone(sample):
+    assert whatsnew.notes_for("9.9.6") == (
+        f"Version 9.9.6 (2030-01-01)\n- Oldest thing.\n\n{whatsnew.MORE}")
 
 
-def test_not_shown_again_once_seen(monkeypatch):
-    monkeypatch.setattr(whatsnew, "NOTES_VERSION", "9.9.9")
-    monkeypatch.setattr(whatsnew, "NOTES", "- something new")
+def test_the_notes_point_to_the_changelog():
+    assert changelog.MENU_LABEL in whatsnew.MORE
+
+
+def test_this_version_has_notes():
+    """A release writes its changelog section and copies it into the app (RELEASING.md step 1)."""
+    notes = whatsnew.notes_for(__version__)
+    assert notes and notes.startswith(f"Version {__version__} (")
+
+
+def test_shown_the_first_time_a_version_starts(sample):
+    notes = whatsnew.notes_for("9.9.9")
+    assert whatsnew.to_show({}, "9.9.9") == notes                              # a new install
+    assert whatsnew.to_show({whatsnew.SEEN_KEY: "9.9.8"}, "9.9.9") == notes    # an update
+
+
+def test_not_shown_again_once_seen(sample):
     assert whatsnew.to_show({whatsnew.SEEN_KEY: "9.9.9"}, "9.9.9") is None
 
 
-def test_not_shown_when_the_notes_are_another_versions(monkeypatch):
-    monkeypatch.setattr(whatsnew, "NOTES_VERSION", "9.9.8")
-    monkeypatch.setattr(whatsnew, "NOTES", "- something old")
-    assert whatsnew.to_show({}, "9.9.9") is None
-
-
-def test_not_shown_without_notes(monkeypatch):
-    monkeypatch.setattr(whatsnew, "NOTES_VERSION", "9.9.9")
-    monkeypatch.setattr(whatsnew, "NOTES", "  \n")
-    assert whatsnew.to_show({}, "9.9.9") is None
+def test_not_shown_for_a_version_the_changelog_does_not_have(sample):
+    """A build between releases: its changes are still under Unreleased."""
+    assert whatsnew.notes_for("9.9.10") is None
+    assert whatsnew.to_show({}, "9.9.10") is None
 
 
 # --- the GUI ---------------------------------------------------------------------------------
@@ -91,7 +109,7 @@ def fresh_app(gui_app, monkeypatch):
 def test_the_app_shows_the_notes_once_and_records_it(fresh_app):
     app, shown, saved = fresh_app
     app._show_whats_new()
-    assert shown == [(f"What's new in v{__version__}", whatsnew.NOTES.strip())]
+    assert shown == [(f"What's new in v{__version__}", whatsnew.notes_for(__version__))]
     assert app.state.ui[whatsnew.SEEN_KEY] == __version__
     assert saved and saved[-1][whatsnew.SEEN_KEY] == __version__
 
@@ -121,12 +139,12 @@ def test_help_shows_the_notes_again_once_seen(fresh_app):
     app, shown, _saved = fresh_app
     app.state.ui[whatsnew.SEEN_KEY] = __version__
     _invoke_whats_new(app)
-    assert shown == [(f"What's new in v{__version__}", whatsnew.NOTES.strip())]
+    assert shown == [(f"What's new in v{__version__}", whatsnew.notes_for(__version__))]
 
 
 def test_help_says_so_when_this_version_has_no_notes(fresh_app, monkeypatch):
     app, shown, _saved = fresh_app
-    monkeypatch.setattr(whatsnew, "NOTES_VERSION", "0.0.0")
+    monkeypatch.setattr(changelog, "TEXT", SAMPLE)
     _invoke_whats_new(app)
     assert shown == [(f"What's new in v{__version__}", whatsnew.NO_NOTES)]
 

@@ -1,36 +1,35 @@
-"""What's new in this release: shown once, the first time a version starts, on a new install
-and after an update alike.
-
-At each release set ``NOTES_VERSION`` to the new version and copy the version's highlights from
-CHANGELOG.md into ``NOTES`` (RELEASING.md step 1); tests/test_whatsnew.py fails until they match
-``__version__`` and the changelog. The notes are code, not a data file, because the app reads no
-data files at run time and the Linux and macOS kits pack only the ``.py`` files."""
+"""What's new: shown once, the first time a version starts, on a new install and after an update
+alike. It is the highlights of this version and the two before it, each under its heading
+(GGF 2026-11-30), taken from the changelog inside the app (ui/changelog.py)."""
 from __future__ import annotations
+
+from . import changelog
 
 #: Where state.json's ``ui`` preferences keep the last version whose notes were shown.
 SEEN_KEY = "whats_new_seen"
 
-NOTES_VERSION = "0.6.4"
-
-#: The highlights, one short line each: word for word the top-level bullets of this version in
-#: CHANGELOG.md, which adds the detail (GGF 2026-11-26).
-NOTES = """\
-- Fixed: Linux could not tell the game was closed.
-"""
-
+#: How many versions the notes show: this one and the ones just before it.
+SHOWN = 3
 
 #: Help's entry that shows the notes again.
-MENU_LABEL = "What's new in this version"
+MENU_LABEL = "What's new"
+
+#: The notes' last line.
+MORE = f"Every release, in detail: Help > {changelog.MENU_LABEL}."
 
 #: What Help shows when this version has no notes (a build between releases).
 NO_NOTES = "There are no notes for this version."
 
 
 def notes_for(version: str) -> str | None:
-    """This release's notes, or None when none were written for ``version``."""
-    if NOTES_VERSION != version or not NOTES.strip():
+    """The notes for ``version``, or None when the changelog has no release of it."""
+    releases = changelog.releases()
+    at = next((i for i, r in enumerate(releases) if r.version == version), None)
+    if at is None:
         return None
-    return NOTES.strip()
+    blocks = ["\n".join([changelog.heading(r), *(f"- {h.text}" for h in r.highlights)])
+              for r in releases[at:at + SHOWN]]
+    return "\n\n".join([*blocks, MORE])
 
 
 def to_show(prefs: dict, version: str) -> str | None:

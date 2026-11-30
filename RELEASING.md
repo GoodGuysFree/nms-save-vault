@@ -27,11 +27,12 @@ Then `CHANGELOG.md`: rename its `## Unreleased` section to `## X.Y.Z - YYYY-MM-D
 new empty `## Unreleased` above it. Each top-level bullet is one short highlight (at most 60
 characters, at most 7 of them), and the indented lines under it add the detail.
 
-And in `src/nms_save_vault/ui/whatsnew.py`: set `NOTES_VERSION` to the new version and copy that
-section's top-level bullets, word for word, into `NOTES`. The app pops them up once, the first
-time this version starts. `tests/test_whatsnew.py` fails until `NOTES_VERSION` matches, the
-bullets match the changelog's, and each one is short. The kits ship `CHANGELOG.md` beside the
-program, so commit it before building.
+Then copy `CHANGELOG.md`, from its first version heading to the end, word for word into `TEXT`
+in `src/nms_save_vault/ui/changelog.py`. Help > Changelog shows it, and the first time this
+version starts the app pops up the highlights of this version and the two before it.
+`tests/test_changelog.py` fails until the copy matches, its newest release is this version,
+and each highlight is short. The kits ship `CHANGELOG.md` beside the program, so commit it
+before building.
 
 ## 2. Run the tests, then the kill tests
 

@@ -1,0 +1,178 @@
+"""The changelog inside the app: Help > Changelog shows it, and What's new is its highlights.
+
+``TEXT`` is CHANGELOG.md word for word from its first version heading to the end, the releases
+without Unreleased. At each release copy it again (RELEASING.md step 1);
+tests/test_changelog.py fails until the two match and the newest release is ``__version__``.
+It is code, not a data file, because the app reads no data files at run time and the Linux and
+macOS kits pack only the ``.py`` files."""
+from __future__ import annotations
+
+import re
+import tkinter as tk
+from dataclasses import dataclass
+
+from .. import theme
+from .dpi import px
+
+#: Help's entry that opens the page.
+MENU_LABEL = "Changelog"
+
+#: The page's last line: what CHANGELOG.md leaves to the version history.
+EARLIER = ("Releases before 0.5.0 are in the version history (docs/version-history.md) "
+           "on the project's GitHub page.")
+
+_HEADING = re.compile(r"^## (\S+) - (\S+)\s*$")
+
+
+@dataclass(frozen=True)
+class Highlight:
+    text: str                       # the bullet, one short line
+    detail: tuple[str, ...] = ()    # the paragraphs under it
+
+
+@dataclass(frozen=True)
+class Release:
+    version: str
+    date: str
+    highlights: tuple[Highlight, ...]
+
+
+def releases() -> list[Release]:
+    """Every release in ``TEXT``, newest first. Under a bullet, indented lines run on into one
+    paragraph and an indented ``- `` starts the next (older releases wrote their detail so)."""
+    found: list[tuple[str, str, list[list]]] = []
+    for line in TEXT.splitlines():
+        heading = _HEADING.match(line)
+        if heading:
+            found.append((heading[1], heading[2], []))
+        elif not found or not line.strip():
+            continue
+        elif line.startswith("- "):
+            found[-1][2].append([line[2:].strip(), []])
+        elif line[0].isspace() and found[-1][2]:
+            words = line.strip()
+            detail = found[-1][2][-1][1]
+            if words.startswith("- ") or not detail:
+                detail.append(words.removeprefix("- "))
+            else:
+                detail[-1] += " " + words
+    return [Release(version, date, tuple(Highlight(text, tuple(detail))
+                                         for text, detail in items))
+            for version, date, items in found]
+
+
+def heading(release: Release) -> str:
+    return f"Version {release.version} ({release.date})"
+
+
+def fill(text: tk.Text, palette: dict) -> None:
+    """Write every release into ``text``: headings, bold highlights, the detail indented."""
+    text.tag_configure("h", font=theme.HEADING_FONT, spacing1=px(12), spacing3=px(4))
+    text.tag_configure("b", font=theme.BOLD_FONT, spacing1=px(6))
+    text.tag_configure("d", lmargin1=px(18), lmargin2=px(18), spacing1=px(2))
+    text.tag_configure("k", foreground=palette["muted"], spacing1=px(16))
+    for release in releases():
+        text.insert("end", heading(release) + "\n", "h")
+        for item in release.highlights:
+            text.insert("end", item.text.replace("`", "") + "\n", "b")
+            for paragraph in item.detail:
+                text.insert("end", paragraph.replace("`", "") + "\n", "d")
+    text.insert("end", EARLIER, "k")
+
+
+TEXT = """\
+## 0.6.4 - 2026-11-28
+
+- Fixed: Linux could not tell the game was closed.
+  On Linux and the Steam Deck the app now reads which programs are running, so it
+  knows when No Man's Sky is closed. Before, it could never tell: it asked you to
+  confirm every change, and NMS Savecraft stayed read-only. macOS still cannot tell,
+  and asks.
+
+## 0.6.3 - 2026-11-28
+
+- Hardening: safer recovery after a crash or power cut.
+  A restore cut off while it put the account data back is now always finished at the
+  next start, or offered for you to decide; it no longer blocked every later change to
+  that account without showing why. Recovery never overwrites account data the game
+  changed after the restore, never takes over a restore still running in another window
+  or app, and never removes a vault copy another program is still making. The command
+  line's whole-folder restore with the account data is protected the same way.
+- Fixed: issues found in a code review.
+  What recovery finished or ended by itself is always said, also after a later look. The
+  waiting pointer no longer stays on when a detail read is dropped. A save folder added at
+  startup shows in the Organizer at once. The release kits are always built from the code
+  the safety tests passed with.
+
+## 0.6.2 - 2026-11-28
+
+- Apps sharing the vault start faster.
+  The core tells from its journal alone whether a change was cut off
+  (`writes_open()`), so NMS Savecraft opens the vault only when there is one to
+  settle. Additive: the core's API version stays 1.
+- Fixed: Savecraft's changes were called moves.
+  What recovery says of a change NMS Savecraft made now names it as such, and its
+  start time reads as a plain local time.
+
+## 0.6.1 - 2026-11-28
+
+- Apps sharing the vault can say what recovery did.
+  The core library lets an app such as NMS Savecraft list what the recovery of an
+  interrupted change settled by itself (`LiveSession.settled()`), so it never settles
+  one in silence either. Additive: the core's API version stays 1.
+
+## 0.6.0 - 2026-11-28
+
+- Fixed: other apps lost the vault after a test build.
+  A copy of the app run from a development folder no longer changes the file that tells
+  other apps (such as an editor sharing the vault) where the vault's settings are. If that
+  file names settings that were deleted, the installed app's settings are used, and with
+  none the message says the settings file is missing and where it was expected, instead of
+  asking to connect a drive.
+- Fixed: every restore step now survives a power cut.
+  The account data a restore puts back (Steam and Xbox), and the repair of a damaged Xbox
+  save index, are now recorded before they are written: if the power goes or the program
+  is killed half-way, the next start finishes them or puts them back. Every file the app
+  replaces is on the disk before it goes on (Windows writes it through; Linux and macOS sync
+  the folder).
+- An interrupted restore is always settled, and said.
+  A restore stopped by a crash, End task or a power cut is finished or put back at the next
+  start, its account data with it (Steam and Xbox), and the app says what it did. Before
+  each release, every restore and backup is killed at every step it takes, and at random
+  moments, by an automatic test that checks the saves come out whole.
+- A cut-off copy into an old vault is removed and said.
+  In a vault not yet upgraded to the version store, a backup cut off by a power cut left a
+  half-written folder behind; it is now found at the next start, removed, and named.
+- The waiting pointer shows in every window of the app.
+  Dialogs and the History, Search and Notes windows show it while their work runs, and a
+  few slow actions that showed nothing (sorting, Find, deeper detail, a save file's
+  history, the update download) now show it too.
+
+## 0.5.1 - 2026-11-26
+
+- Xbox saves from the 7.15 update are supported.
+  - The Xbox game (7.15.0) is not the Steam build, so the app waited for an Xbox save from it;
+    it writes the same save version as Steam's 7.15.
+- A new save folder is found at startup and offered.
+  - A GOG install or another Steam account that the settings do not list yet is offered once.
+    Adding it makes a backup of it at once; if you say no you are not asked again, and Live >
+    Rescan live folders adds it any time.
+- Fixed: the Organizer's Live buttons crept right.
+  - Every click of One / Two, and every refresh, added another 10-pixel gap.
+
+## 0.5.0 - 2026-11-26
+
+- GOG is supported, live and in the vault.
+  - The GOG edition keeps its saves in the DefaultUser folder beside the Steam ones, in the
+    same format; the app finds it by itself.
+- GOG is counted on its own, never as Steam.
+  - Its slots read G1 to G15 in purple, its backups are named full-gog-..., and the Organizer
+    has a GOG filter beside Steam and Xbox ("On both" is now "On several").
+- A save on Steam and GOG shows each copy's progress.
+  - For example "GOG behind 2h", as Steam and Xbox copies already did.
+- Moving a save between Steam and GOG asks first.
+  - As between two accounts. If GOG Galaxy asks at the next launch which copy to keep, keep the
+    one on this PC.
+- GOG's game version is checked on its own.
+  - A save from a newer game than GOG's is not put into the GOG folder.
+"""
