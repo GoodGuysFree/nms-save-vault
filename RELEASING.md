@@ -26,6 +26,8 @@ tarballs in `docs/install.md`) and the test count in `docs/developers.md`.
 Then `CHANGELOG.md`: rename its `## Unreleased` section to `## X.Y.Z - YYYY-MM-DD` and start a
 new empty `## Unreleased` above it. Each top-level bullet is one short highlight (at most 60
 characters, at most 7 of them), and the indented lines under it add the detail.
+`CHANGELOG.md` is the full record: a release adds its section and never removes anything
+(GGF 2026-11-30).
 
 Then copy `CHANGELOG.md`, from its first version heading to the end, word for word into `TEXT`
 in `src/nms_save_vault/ui/changelog.py`. Help > Changelog shows it, and the first time this

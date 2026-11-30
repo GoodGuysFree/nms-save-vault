@@ -233,6 +233,8 @@ Before saying "done":
   this to make sense to a human" and "make sure every document we write is written for
   people from now on". Historic records are not rewritten: `docs/version-history.md` keeps
   its old rows as they are ("This is a historic account"); new rows follow this style.
+  `CHANGELOG.md` is the full record: add to it, never remove anything (GGF 2026-11-30).
+  The What's new popup shows the highlights of its newest three releases.
 - **Keep the living facts in sync — do not let them go stale.** Update them in the *same*
   commit as the change: the README's one-liner and **Platforms** table (and the user guide)
   when a platform's support changes; the test count in `docs/developers.md` (the real
