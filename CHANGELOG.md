@@ -7,6 +7,8 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+## 0.6.5 - 2026-11-30
+
 - Help > Changelog shows what changed in every release.
   Each release under its own heading, with the detail under each highlight.
 - What's new now shows the last three versions.

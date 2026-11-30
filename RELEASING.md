@@ -119,7 +119,7 @@ If the work was done on a feature branch, merge it into `main` first (`git switc
 `git merge <branch>`), then commit the version + README changes and push `main`:
 
 ```pwsh
-git add VERSION pyproject.toml src/nms_save_vault/__init__.py src/nms_save_vault/ui/whatsnew.py `
+git add VERSION pyproject.toml src/nms_save_vault/__init__.py src/nms_save_vault/ui/changelog.py `
         README.md CHANGELOG.md docs/install.md docs/developers.md docs/version-history.md
 git commit -m "release: vX.Y.Z"
 git push origin main

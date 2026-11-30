@@ -81,6 +81,15 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.6.5 - 2026-11-30
+
+- Help > Changelog shows what changed in every release.
+  Each release under its own heading, with the detail under each highlight.
+- What's new now shows the last three versions.
+  The first time a new version starts, it shows the highlights of this version and the two
+  before it, each under its version number, so an update that skipped a version still says
+  what that one changed. Help > What's new shows them again.
+
 ## 0.6.4 - 2026-11-28
 
 - Fixed: Linux could not tell the game was closed.

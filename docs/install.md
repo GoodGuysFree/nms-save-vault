@@ -4,7 +4,7 @@ Back to the [README](../README.md).
 
 ## Windows
 
-1. Download **`NMSSaveVault-Setup-v0.6.4.zip`** from the
+1. Download **`NMSSaveVault-Setup-v0.6.5.zip`** from the
    [latest release](https://github.com/GoodGuysFree/nms-save-vault/releases/latest) (under
    **Assets**).
 2. Extract it.
@@ -49,8 +49,8 @@ The portable kits are on the
 
 | Platform | Download |
 |---|---|
-| Linux / Steam Deck (x86_64) | `NMSSaveVault-v0.6.4-linux-x86_64.tar.gz` |
-| macOS (Apple Silicon) | `NMSSaveVault-v0.6.4-macos-arm64.tar.gz` |
+| Linux / Steam Deck (x86_64) | `NMSSaveVault-v0.6.5-linux-x86_64.tar.gz` |
+| macOS (Apple Silicon) | `NMSSaveVault-v0.6.5-macos-arm64.tar.gz` |
 
 ### First, back up your saves by hand
 
@@ -77,7 +77,7 @@ Steam Cloud is not a backup: it syncs, and will replace a good save with whateve
 ### Then run it
 
 ```sh
-tar -xzf NMSSaveVault-v0.6.4-linux-x86_64.tar.gz
+tar -xzf NMSSaveVault-v0.6.5-linux-x86_64.tar.gz
 cd NMSSaveVault
 ./NMSSaveVault          # the app; ./nmsvault-cli status for the command line
 ```
