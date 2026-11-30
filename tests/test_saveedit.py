@@ -253,3 +253,124 @@ def test_an_edit_that_puts_a_nul_in_the_json_is_still_refused(tmp_path, monkeypa
                         lambda body, steps: real(body, steps).replace(b"Main", b"Ma\x00n"))
     with pytest.raises(saveedit.EditRefused):
         saveedit.rebuild("steam", data, plain, [savepatch.Replace(UNITS, b"78")])
+
+
+# --- the summary follows the played context's (GGF 2026-11-30, NMS Savecraft's request) ------
+# The load screen reads the meta's summary; the game writes the same text into the SaveSummary
+# of the context it plays (ActiveContext "Season": the expedition, else the main game).
+
+BASE_SUMMARY = ("BaseContext", "PlayerStateData", "SaveSummary")
+EXP_SUMMARY = ("ExpeditionContext", "PlayerStateData", "SaveSummary")
+OLD_SUMMARY = "Within Old Place"
+
+
+def context_member(folder: Path, active: str = "Main"):
+    body = json.dumps({
+        K("ActiveContext"): active,
+        K("CommonStateData"): {K("SaveName"): "Main"},
+        K("BaseContext"): {K("GameMode"): 1, K("PlayerStateData"): {
+            K("SaveSummary"): OLD_SUMMARY, K("Units"): 5}},
+        K("ExpeditionContext"): {K("GameMode"): 6, K("PlayerStateData"): {
+            K("SaveSummary"): "On Expedition Planet", K("Units"): 1}},
+    }, separators=(",", ":"))
+    steam_save(folder, 1, 0, "Main", 3600, 0x1234, 1_790_000_000,
+               payload=body.encode() + b"\x00", base_version=4233)
+    m = savedir.scan(folder).slots[1].a
+    plain = bytearray(meta.decrypt(Path(m.meta_path).read_bytes(), m.ref.storage_ordinal))
+    text = OLD_SUMMARY.encode()
+    plain[formats.OFF_SAVE_SUMMARY:formats.OFF_SAVE_SUMMARY + len(text)] = text
+    return Path(m.data_path).read_bytes(), bytes(plain)
+
+
+def test_a_new_summary_of_the_main_game_goes_into_the_meta(tmp_path):
+    data, plain = context_member(tmp_path / "st_1")
+    out = saveedit.rebuild("steam", data, plain,
+                           [savepatch.Replace(BASE_SUMMARY, savepatch.dumps("Within Ålesund"))])
+    before, after = meta.parse(plain, 0), meta.parse(out.meta, 0)
+    assert after.save_summary == "Within Ålesund"
+    summary_words = set(range(formats.OFF_SAVE_SUMMARY, formats.OFF_SAVE_SUMMARY + 0x80, 4))
+    changed = {i - i % 4 for i in range(len(plain)) if plain[i] != out.meta[i]}
+    assert changed <= {0x38, 0x3C, 0x54} | summary_words
+    assert (after.save_name, after.slot_identifier, after.timestamp, after.total_play_time) == (
+        before.save_name, before.slot_identifier, before.timestamp, before.total_play_time)
+
+
+def test_in_an_expedition_the_expedition_s_summary_is_the_meta_s(tmp_path):
+    data, plain = context_member(tmp_path / "st_1", active="Season")
+    out = saveedit.rebuild("steam", data, plain,
+                           [savepatch.Replace(EXP_SUMMARY, savepatch.dumps("Aboard the Ship"))])
+    assert meta.parse(out.meta, 0).save_summary == "Aboard the Ship"
+    out = saveedit.rebuild("steam", data, plain,      # the main game is not the one played
+                           [savepatch.Replace(BASE_SUMMARY, savepatch.dumps("Within Elsewhere"))])
+    assert meta.parse(out.meta, 0).save_summary == OLD_SUMMARY
+
+
+def test_the_summary_of_the_context_not_played_leaves_the_meta_alone(tmp_path):
+    data, plain = context_member(tmp_path / "st_1")
+    out = saveedit.rebuild("steam", data, plain,
+                           [savepatch.Replace(EXP_SUMMARY, savepatch.dumps("Aboard the Ship"))])
+    assert meta.parse(out.meta, 0).save_summary == OLD_SUMMARY
+
+
+def test_a_summary_replaced_with_its_whole_context_goes_into_the_meta(tmp_path):
+    data, plain = context_member(tmp_path / "st_1")
+    psd = json.dumps({K("SaveSummary"): "Within New Place", K("Units"): 5}).encode()
+    out = saveedit.rebuild("steam", data, plain,
+                           [savepatch.Replace(BASE_SUMMARY[:2], psd)])
+    assert meta.parse(out.meta, 0).save_summary == "Within New Place"
+
+
+def test_an_edit_elsewhere_leaves_the_meta_summary_alone(tmp_path):
+    data, plain = context_member(tmp_path / "st_1")
+    odd = bytearray(plain)                          # a meta summary the save does not hold
+    odd[formats.OFF_SAVE_SUMMARY:formats.OFF_SAVE_SUMMARY + 0x80] = b"Odd".ljust(0x80, b"\x00")
+    out = saveedit.rebuild("steam", data, bytes(odd),
+                           [savepatch.Replace(("BaseContext", "PlayerStateData", "Units"), b"6")])
+    assert meta.parse(out.meta, 0).save_summary == "Odd"
+
+
+@pytest.mark.parametrize("length, fits", [(127, True), (128, False)])
+def test_a_summary_must_fit_the_meta(tmp_path, length, fits):
+    data, plain = context_member(tmp_path / "st_1")
+    text = "é" * (length // 2) + "x" * (length % 2)
+    edit = [savepatch.Replace(BASE_SUMMARY, savepatch.dumps(text))]
+    if fits:
+        out = saveedit.rebuild("steam", data, plain, edit)
+        assert meta.parse(out.meta, 0).save_summary == text
+        assert out.meta[formats.OFF_SAVE_SUMMARY + length:
+                        formats.OFF_SAVE_SUMMARY + 0x80] == bytes(0x80 - length)
+    else:
+        with pytest.raises(saveedit.EditRefused, match="under 128 bytes"):
+            saveedit.rebuild("steam", data, plain, edit)
+
+
+def test_an_xbox_save_s_new_summary_goes_into_its_meta(tmp_path, make_wgs_account):
+    text = json.dumps({K("ActiveContext"): "Main",
+                       K("BaseContext"): {K("PlayerStateData"): {K("SaveSummary"): OLD_SUMMARY}}},
+                      separators=(",", ":")) + "\x00"
+    folder = make_wgs_account(tmp_path, [("Slot1Auto", text, "Main", "", 60, 1_790_000_000)])
+    m = msstore.scan(folder).slots[1].a
+    data, stored = Path(m.data_path).read_bytes(), bytearray(Path(m.meta_path).read_bytes())
+    struct.pack_into("<I", stored, msstore.MS_OFF_BASE_VERSION, 4233)
+    out = saveedit.rebuild("xbox", data, bytes(stored),
+                           [savepatch.Replace(BASE_SUMMARY, savepatch.dumps("Within Ålesund"))])
+    before, after = msstore.parse_ms_meta(bytes(stored)), msstore.parse_ms_meta(out.meta)
+    assert after["summary"] == "Within Ålesund" and after["size_field"] == out.size_decompressed
+    assert {k: v for k, v in after.items() if k not in ("summary", "size_field")} == {
+        k: v for k, v in before.items() if k not in ("summary", "size_field")}
+
+
+@pytest.mark.slow
+def test_a_real_steam_save_s_new_summary_shows_in_its_meta(live_save_dir):
+    """Read-only: a real save's played summary changed in memory; the meta's follows."""
+    view = savedir.scan(live_save_dir)
+    m = next(s.newest for s in view.occupied_slots if s.newest is not None and s.newest.valid)
+    data = Path(m.data_path).read_bytes()
+    plain = meta.decrypt(Path(m.meta_path).read_bytes(), m.ref.storage_ordinal)
+    root = savejson.decode_save(data).root
+    where = EXP_SUMMARY if root.get(K("ActiveContext")) == "Season" else BASE_SUMMARY
+    out = saveedit.rebuild("steam", data, plain,
+                           [savepatch.Replace(where, savepatch.dumps("Within Test Place"))])
+    after = meta.parse(out.meta, 0)
+    assert after.save_summary == "Within Test Place"
+    assert after.save_name == meta.parse(plain, 0).save_name

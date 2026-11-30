@@ -3,7 +3,10 @@
 The edited JSON (:mod:`.savepatch`) is compressed again (:func:`lz4_block.compress`) and the
 meta gets the new sizes, set the way the game sets them. Its name follows the save's own
 (``CommonStateData.SaveName``) when an edit changes that: the game keeps the two equal, and
-the load screen shows the meta's. Nothing else in the meta changes: play time, playthrough
+the load screen shows the meta's. Its summary follows the ``SaveSummary`` of the context
+the save plays (``ActiveContext`` "Season": the expedition's, else the main game's) when an
+edit changes that, as the game writes the two alike and the load screen shows the meta's
+(game-data research; GGF 2026-11-30). Nothing else in the meta changes: play time, playthrough
 id (0x15C) and save time (0x164) stay as they were, so the live operation that places the
 result decides the save time exactly as it does for any version it places.
 
@@ -36,6 +39,13 @@ OFF_SIZE_DECOMPRESSED_AGAIN = 0x54
 #: Where the save holds its name; the meta holds a copy (128 bytes, NUL-terminated UTF-8).
 SAVE_NAME_AT = ("CommonStateData", "SaveName")
 NAME_FIELD = formats.NAME_FIELD_LENGTH
+
+#: Which context the save plays, and where each context holds its summary; the meta holds a
+#: copy of the played one's (128 bytes, NUL-terminated UTF-8).
+ACTIVE_AT = ("ActiveContext",)
+SUMMARY_AT = {"main": ("BaseContext", "PlayerStateData", "SaveSummary"),
+              "expedition": ("ExpeditionContext", "PlayerStateData", "SaveSummary")}
+SUMMARY_FIELD = formats.SUMMARY_FIELD_LENGTH
 
 STEAM_META_LEN = formats.META_LEN_WORLDS_II
 XBOX_META_LEN = msstore.MS_META_LEN_WORLDS_II
@@ -101,46 +111,58 @@ def rebuild(platform: str, data: bytes, meta_plain: bytes,
     if not lz4_block.is_chunked(new_data) or new_data.startswith(lz4_block.HGSAVEV2_HEADER) \
             or b"\x00" in new_body:
         raise EditRefused("the rebuilt save does not read back as the edited JSON")
-    name = None
-    if _may_rename(edits):          # reading the name scans the save: only when it may change
-        name = _save_name(new_body)
-        name = None if name == _save_name(body) else name
+    name = summary = None
+    # reading a field scans the save: only when an edit may have changed it
+    if _may_change(edits, [SAVE_NAME_AT]):
+        name = _text_at(new_body, SAVE_NAME_AT)
+        name = None if name == _text_at(body, SAVE_NAME_AT) else name
+    if _may_change(edits, [ACTIVE_AT, *SUMMARY_AT.values()]):
+        summary = _played_summary(new_body)
+        summary = None if summary == _played_summary(body) else summary
     if platform == "steam":
-        new_meta = _steam_sizes(meta_plain, len(raw), len(new_data), name)
+        new_meta = _steam_sizes(meta_plain, len(raw), len(new_data), name, summary)
     else:
-        new_meta = _xbox_size(meta_plain, len(raw), name)
+        new_meta = _xbox_size(meta_plain, len(raw), name, summary)
     return Rebuilt(new_data, new_meta, len(raw), len(new_data))
 
 
-def _may_rename(edits: list[savepatch.Edit]) -> bool:
-    """An edit at the save name or at a field holding it (a proven edit changes nothing else)."""
+def _may_change(edits: list[savepatch.Edit], fields: list[tuple[str, ...]]) -> bool:
+    """An edit at one of ``fields`` or at a field holding it (a proven edit changes nothing
+    else)."""
     for edit in edits:
         where = tuple(edit.where)
         if isinstance(edit, savepatch.AddMember):
             where += (edit.name,)
-        if SAVE_NAME_AT[:len(where)] == where:
+        if any(field[:len(where)] == where for field in fields):
             return True
     return False
 
 
-def _save_name(body: bytes) -> str:
-    """The save's own name, '' when it has none."""
+def _text_at(body: bytes, where: tuple[str, ...]) -> str:
+    """The text at ``where`` in the save, '' when there is none."""
     try:
-        raw = savepatch.value_bytes(body, SAVE_NAME_AT)
+        raw = savepatch.value_bytes(body, where)
     except savepatch.PatchRefused:
         return ""
     value = json.loads(raw.decode("utf-8", errors="surrogateescape"), strict=False)
     return value if isinstance(value, str) else ""
 
 
-def _name_field(name: str) -> bytes:
-    """``name`` as the meta's name field holds it: UTF-8, NUL-padded, at least one NUL."""
+def _played_summary(body: bytes) -> str:
+    """The summary of the context the save plays, '' when it has none."""
+    played = "expedition" if _text_at(body, ACTIVE_AT) == "Season" else "main"
+    return _text_at(body, SUMMARY_AT[played])
+
+
+def _text_field(text: str, what: str) -> bytes:
+    """``text`` as the meta's 128-byte name or summary field holds it: UTF-8, NUL-padded, at
+    least one NUL."""
     try:
-        encoded = name.encode("utf-8")
+        encoded = text.encode("utf-8")
     except UnicodeEncodeError:
-        raise EditRefused("the new save name is not text the meta can hold") from None
+        raise EditRefused(f"the new {what} is not text the meta can hold") from None
     if b"\x00" in encoded or len(encoded) >= NAME_FIELD:
-        raise EditRefused(f"a save name must be under {NAME_FIELD} bytes, without NUL")
+        raise EditRefused(f"a {what} must be under {NAME_FIELD} bytes, without NUL")
     return encoded.ljust(NAME_FIELD, b"\x00")
 
 
@@ -158,22 +180,30 @@ def _steam_fields(plain: bytes) -> tuple[int, int, int]:
 
 
 def _steam_sizes(plain: bytes, size_decompressed: int, size_disk: int,
-                 name: str | None = None) -> bytes:
-    """The meta with its sizes set, and its name when ``name`` is not None."""
+                 name: str | None = None, summary: str | None = None) -> bytes:
+    """The meta with its sizes set, its name when ``name`` is not None and its summary when
+    ``summary`` is not None."""
     out = bytearray(plain)
     struct.pack_into("<I", out, formats.OFF_SIZE_DECOMPRESSED, size_decompressed)
     struct.pack_into("<I", out, formats.OFF_SIZE_DISK, size_disk)
     struct.pack_into("<I", out, OFF_SIZE_DECOMPRESSED_AGAIN, size_decompressed)
     allowed = {formats.OFF_SIZE_DECOMPRESSED, formats.OFF_SIZE_DISK, OFF_SIZE_DECOMPRESSED_AGAIN}
     if name is not None:
-        out[formats.OFF_SAVE_NAME:formats.OFF_SAVE_NAME + NAME_FIELD] = _name_field(name)
+        out[formats.OFF_SAVE_NAME:formats.OFF_SAVE_NAME + NAME_FIELD] = _text_field(
+            name, "save name")
         allowed |= set(range(formats.OFF_SAVE_NAME, formats.OFF_SAVE_NAME + NAME_FIELD, 4))
+    if summary is not None:
+        out[formats.OFF_SAVE_SUMMARY:formats.OFF_SAVE_SUMMARY + SUMMARY_FIELD] = _text_field(
+            summary, "save summary")
+        allowed |= set(range(formats.OFF_SAVE_SUMMARY,
+                             formats.OFF_SAVE_SUMMARY + SUMMARY_FIELD, 4))
     new = bytes(out)
     changed = {i - i % 4 for i in range(len(plain)) if plain[i] != new[i]}
     before, after = meta.parse(plain, 0), meta.parse(new, 0)
     if not changed <= allowed or (after.size_decompressed, after.size_disk) != (
             size_decompressed, size_disk) or after.save_name != (
-            before.save_name if name is None else name) or (
+            before.save_name if name is None else name) or after.save_summary != (
+            before.save_summary if summary is None else summary) or (
             after.slot_identifier, after.timestamp, after.total_play_time) != (
             before.slot_identifier, before.timestamp, before.total_play_time):
         raise EditRefused("the rebuilt Steam meta does not read back as expected")
@@ -191,16 +221,24 @@ def _xbox_fields(stored: bytes) -> tuple[int, int, int]:
     return fields["size_field"], fields["base_version"], fields["meta_format"]
 
 
-def _xbox_size(stored: bytes, size_decompressed: int, name: str | None = None) -> bytes:
-    """The meta with its size set, and its name when ``name`` is not None."""
+def _xbox_size(stored: bytes, size_decompressed: int, name: str | None = None,
+               summary: str | None = None) -> bytes:
+    """The meta with its size set, its name when ``name`` is not None and its summary when
+    ``summary`` is not None."""
     out = bytearray(stored)
     struct.pack_into("<I", out, msstore.MS_OFF_SIZE, size_decompressed)
     if name is not None:
-        out[msstore.MS_OFF_NAME:msstore.MS_OFF_NAME + NAME_FIELD] = _name_field(name)
+        out[msstore.MS_OFF_NAME:msstore.MS_OFF_NAME + NAME_FIELD] = _text_field(
+            name, "save name")
+    if summary is not None:
+        out[msstore.MS_OFF_SUMMARY:msstore.MS_OFF_SUMMARY + SUMMARY_FIELD] = _text_field(
+            summary, "save summary")
     new = bytes(out)
     before, after = msstore.parse_ms_meta(stored), msstore.parse_ms_meta(new)
     if name is not None:
         before["name"] = name
+    if summary is not None:
+        before["summary"] = summary
     if after["size_field"] != size_decompressed or {
             k: v for k, v in after.items() if k != "size_field"} != {
             k: v for k, v in before.items() if k != "size_field"}:

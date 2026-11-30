@@ -11,6 +11,10 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
   The core library gives the name the game stamped on the save's own player
   (`player_name()`), to show only, as the game shows it in a title; the core keeps it
   nowhere. Additive: the core's API version stays 1. First released as core 0.6.5.1.
+- Edits by apps sharing the vault reach the load screen.
+  When an app such as NMS Savecraft changes where a save says the player is (its summary,
+  "Within ..."), the part of the save the game's load screen reads now says the same.
+  First released as core 0.6.5.2.
 
 ## 0.6.5 - 2026-11-30
 
