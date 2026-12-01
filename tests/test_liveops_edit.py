@@ -93,12 +93,11 @@ def test_nothing_is_written_when_an_edit_cannot_be_made(tmp_path, savecraft):
     assert len(world.ctx.versions.entries()) == entries_before
 
 
-def test_an_empty_slot_and_an_xbox_slot_are_refused(tmp_path):
+def test_an_empty_slot_is_refused(tmp_path):
+    """(Xbox slots are edited since 2026-12-01: tests/test_liveops_edit_xbox.py.)"""
     world = steam_world(tmp_path)
     with pytest.raises(EditRefused, match="no save"):
         plan_edit(world.ctx, LIVE.target(9), [AddMember((), "Units", b"1")], what="x")
-    with pytest.raises(EditRefused, match="Steam"):
-        plan_edit(world.ctx, LiveRef("xbox", "x").target(1), [], what="x")
 
 
 def test_a_crashed_edit_finished_by_recovery_still_names_what_it_made(tmp_path, savecraft):

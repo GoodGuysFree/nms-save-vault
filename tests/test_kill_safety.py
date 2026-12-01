@@ -103,6 +103,27 @@ def _xbox_sandbox(root: Path, case: str) -> Path:
     return root
 
 
+def _xbox_edit_sandbox(root: Path, case: str) -> Path:
+    """An Xbox account with the game's second copy (xgs) whose saves an app edits (GGF
+    2026-12-01): slot 1 alone, or slots 1 and 2 together (``xbox-edit-pair``)."""
+    make = wgs_account_factory()
+    vault = Vault(root / "vault")
+    vault.ensure()
+    vstore.create_store(vault.root)
+    live = make(root / "Packages", [("AccountData", '{"acct":1}', "", "", 0, 500),
+                                    ("Slot1Auto", '{"s":"1a"}\x00', "One", "", 100, 1000),
+                                    ("Slot1Manual", '{"s":"1m"}\x00', "One", "", 101, 900),
+                                    ("Slot2Auto", '{"s":"2a"}\x00', "Two", "", 200, 2000)],
+                name=XBOX)
+    _mirror(live, live.parent.parent / "xgs" / live.name)
+    # long before the child's fixed clock: else the index reads as just written (Xbox syncing)
+    os.utime(live / "containers.index", (1_700_000_000, 1_700_000_000))
+    spec = {"live": f"Packages/wgs/{XBOX}", "tree": "Packages", "xbox": True, "op": "edit",
+            "slots": [1, 2] if case == "xbox-edit-pair" else [1]}
+    (root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    return root
+
+
 def _mirror(live: Path, twin: Path) -> None:
     for c in msstore.parse_containers_index(live)[1]:
         (twin / c.identifier).mkdir(parents=True, exist_ok=True)
@@ -111,6 +132,8 @@ def _mirror(live: Path, twin: Path) -> None:
 
 
 def _sandbox(root: Path, case: str) -> Path:
+    if case.startswith("xbox-edit"):
+        return _xbox_edit_sandbox(root, case)
     if case.startswith("xbox"):
         return _xbox_sandbox(root, case)
     return _steam_sandbox(root, case)
@@ -272,7 +295,7 @@ def _check(sandbox: Path, case: str, before: dict, after: dict, happened: dict, 
 
 
 CASES = ["restore", "restore-account", "restore-into-no-account", "backup", "legacy-backup",
-         "xbox-restore", "xbox-restore-no-account"]
+         "xbox-restore", "xbox-restore-no-account", "xbox-edit", "xbox-edit-pair"]
 
 
 @pytest.mark.parametrize("case", CASES)

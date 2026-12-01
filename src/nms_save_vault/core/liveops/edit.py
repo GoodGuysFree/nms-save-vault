@@ -12,7 +12,11 @@ Nothing is kept in the vault for an edit that could not be written now (the game
 interrupted operation waiting, a vault that cannot be written); a plan the planner blocks for
 another reason (no room in the vault) leaves its edited version there, which is harmless.
 
-Steam saves only for now; an Xbox slot is refused (:class:`EditRefused`).
+Steam and Xbox (Game Pass) saves alike (GGF 2026-12-01). An Xbox edit is kept as the slot's
+two records (``Slot<N>Auto`` / ``Slot<N>Manual``, data and meta, as the game's second copy
+``xgs`` holds them) and written like any Xbox version: one new containers.index, the xgs copy
+mirrored. Several slots change together only on one platform: a change across Steam and Xbox
+is refused.
 """
 from __future__ import annotations
 
@@ -23,7 +27,7 @@ import tempfile
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from .. import gameversion, meta, slotmap
+from .. import gameversion, meta, msstore, slotmap
 from ..organizer.locator import Location
 from ..organizer.model import LiveTarget, StoreRef, store_of
 from ..saveedit import EditRefused, rebuild
@@ -126,8 +130,10 @@ def plan_edits(ctx: OpContext, edits: Sequence[tuple[LiveTarget, Iterable[Edit],
 
 def _gates(ctx: OpContext, targets: list[LiveTarget]) -> None:
     for target in targets:
-        if target.platform != "steam":
-            raise EditRefused("only Steam saves can be edited for now")
+        if target.platform not in ("steam", "xbox"):
+            raise EditRefused(f"{target.platform} saves cannot be edited")
+    if len({t.platform for t in targets}) > 1:
+        raise EditRefused("saves on Steam and Xbox are not changed together")
     if ctx.versions is None:
         raise EditRefused("the vault has no version store yet (upgrade it first)")
     for target in targets:
@@ -145,7 +151,7 @@ def _stage(ctx: OpContext, target: LiveTarget, edits: Iterable[Edit], what: str,
     to place, the edited version's id, and each member's version as it was staged.
     ``alone``: the extract holds the edited save only, not the slot's other member (a
     duplicate: the other carries the original's identity). ``meta_hook(plain) -> plain``
-    changes the rebuilt meta before it is encrypted."""
+    changes the rebuilt meta before it is encrypted (Steam only)."""
     rt = resolve_target(ctx, target)
     account = resolve_account(ctx, target.ref)
     now = read_account(ctx, account).slots[target.slot]
@@ -154,14 +160,94 @@ def _stage(ctx: OpContext, target: LiveTarget, edits: Iterable[Edit], what: str,
     loaded = now.member(now.newer)
     if not loaded.valid:
         raise EditRefused(f"{rt.label}: the save the game loads cannot be read")
-    data_name, meta_name = file_names(target.slot, loaded.position)
-    data = (rt.folder / data_name).read_bytes()
+    if target.platform == "xbox":
+        if meta_hook is not None:
+            raise EditRefused("an Xbox save's meta is not changed this way")
+        entry, new_vid = _stage_xbox(ctx, target, rt, now, loaded, edits, what, expected, alone)
+    else:
+        entry, new_vid = _stage_steam(ctx, target, rt, now, loaded, edits, what, expected, alone,
+                                      meta_hook)
+    pair = {} if alone else {m.position: m.vid for m in now.present}
+    pair[loaded.position] = new_vid
+    source = PairSource(pair.get("A"), pair.get("B"), loaded.position,
+                        Location(new_vid, "store", StoreRef(entry.id), target.slot,
+                                 loaded.position, target.platform, True))
+    return source, new_vid, {m.position: m.vid for m in now.present}
+
+
+def _checked(rt, loaded, data: bytes, expected: str | None) -> None:
+    """The bytes read are the version the scan saw, and the one the app read (``expected``)."""
     if hashlib.sha256(data).hexdigest() != loaded.vid:
         raise EditRefused(f"{rt.label} changed while it was read; try again")
     if expected is not None and loaded.vid != _sha256_text(expected):
         # the edits name places in the version the app read; in another they mean other things
         raise EditRefused(f"{rt.label} changed since it was read (the game or another app "
                           f"saved it); read it again and make the change again")
+
+
+def _edited(ctx: OpContext, target: LiveTarget, loaded, platform: str, data: bytes,
+            meta_bytes: bytes, edits: Iterable[Edit]):
+    out = rebuild(platform, data, meta_bytes, edits,
+                  guard=gameversion.guard_for(target.platform, target.account_key))
+    new_vid = hashlib.sha256(out.data).hexdigest()
+    if new_vid == loaded.vid:
+        raise EditRefused("the edits change nothing")
+    return out, new_vid
+
+
+def _keep(ctx: OpContext, target: LiveTarget, loaded, stage: Path, what: str):
+    """The staged folder kept in the vault as the edit's one-slot extract."""
+    return ctx.versions.add_from_folder(
+        stage, kind="extract", label=f"edited by {ctx.app().split(' ')[0]}: {what}"[:120],
+        source={"type": "folder", "name": "edit",       # "store": names the id (extract-gog-)
+                "store": store_of(target.platform, target.account_key)},
+        scope=CaptureScope(slots=(target.slot,)),
+        origin={"made_by": ctx.app(), "edit_of": loaded.vid, "what": what[:200]},
+        reason="edit")
+
+
+def _stage_xbox(ctx: OpContext, target: LiveTarget, rt, now, loaded, edits: Iterable[Edit],
+                what: str, expected: str | None, alone: bool):
+    """The Xbox edit kept as the slot's records, laid out as the game's xgs copy holds them
+    (``<identifier>/data`` and ``/meta``, the meta as stored: Xbox metas are not encrypted)."""
+    view = msstore.scan(rt.folder).slots[target.slot]
+    members = {mv.label: mv for mv in view.present_members}
+    mv = members.get(loaded.position)
+    if mv is None:
+        raise EditRefused(f"{rt.label} changed while it was read; try again")
+    data = Path(mv.data_path).read_bytes()
+    _checked(rt, loaded, data, expected)
+    out, new_vid = _edited(ctx, target, loaded, "xbox", data, Path(mv.meta_path).read_bytes(),
+                           edits)
+    stage = Path(tempfile.mkdtemp(prefix="nmsvault-edit-"))
+    try:
+        folder = stage / "xgs" / "edit"         # an xgs account folder, as the store reads one
+        for member in now.present:
+            if member.position != loaded.position and alone:
+                continue
+            ident = folder / f"Slot{target.slot}{'Auto' if member.position == 'A' else 'Manual'}"
+            ident.mkdir(parents=True)
+            if member.position == loaded.position:
+                (ident / "data").write_bytes(out.data)
+                (ident / "meta").write_bytes(out.meta)
+            else:
+                other = members.get(member.position)
+                if other is None or hashlib.sha256(
+                        Path(other.data_path).read_bytes()).hexdigest() != member.vid:
+                    raise EditRefused(f"{rt.label} changed while it was read; try again")
+                shutil.copyfile(other.data_path, ident / "data")
+                shutil.copyfile(other.meta_path, ident / "meta")
+        entry = _keep(ctx, target, loaded, folder, what)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return entry, new_vid
+
+
+def _stage_steam(ctx: OpContext, target: LiveTarget, rt, now, loaded, edits: Iterable[Edit],
+                 what: str, expected: str | None, alone: bool, meta_hook):
+    data_name, meta_name = file_names(target.slot, loaded.position)
+    data = (rt.folder / data_name).read_bytes()
+    _checked(rt, loaded, data, expected)
     ordinal = slotmap.storage_ordinal(slotmap.file_no(target.slot,
                                                       slotmap.member_index(loaded.position)))
     blob = (rt.folder / meta_name).read_bytes()
@@ -170,11 +256,7 @@ def _stage(ctx: OpContext, target: LiveTarget, edits: Iterable[Edit], what: str,
     if not meta.is_valid_for(blob, ordinal):
         raise EditRefused(f"{rt.label}: the save's meta was written for another slot (files "
                           "moved by hand?); it is not edited")
-    out = rebuild("steam", data, meta.decrypt(blob, ordinal), edits,
-                  guard=gameversion.guard_for(target.platform, target.account_key))
-    new_vid = hashlib.sha256(out.data).hexdigest()
-    if new_vid == loaded.vid:
-        raise EditRefused("the edits change nothing")
+    out, new_vid = _edited(ctx, target, loaded, "steam", data, meta.decrypt(blob, ordinal), edits)
     plain = out.meta if meta_hook is None else meta_hook(out.meta)
 
     stage = Path(tempfile.mkdtemp(prefix="nmsvault-edit-"))
@@ -189,19 +271,7 @@ def _stage(ctx: OpContext, target: LiveTarget, edits: Iterable[Edit], what: str,
             else:
                 for name in names:
                     shutil.copyfile(rt.folder / name, stage / name)
-        entry = ctx.versions.add_from_folder(
-            stage, kind="extract", label=f"edited by {ctx.app().split(' ')[0]}: {what}"[:120],
-            source={"type": "folder", "name": "edit",       # "store": names the id (extract-gog-)
-                    "store": store_of(target.platform, target.account_key)},
-            scope=CaptureScope(slots=(target.slot,)),
-            origin={"made_by": ctx.app(), "edit_of": loaded.vid, "what": what[:200]},
-            reason="edit")
+        entry = _keep(ctx, target, loaded, stage, what)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
-
-    pair = {} if alone else {m.position: m.vid for m in now.present}
-    pair[loaded.position] = new_vid
-    source = PairSource(pair.get("A"), pair.get("B"), loaded.position,
-                        Location(new_vid, "store", StoreRef(entry.id), target.slot,
-                                 loaded.position, "steam", True))
-    return source, new_vid, {m.position: m.vid for m in now.present}
+    return entry, new_vid

@@ -43,6 +43,8 @@ def plan_duplicate(ctx: OpContext, source: LiveTarget, target: LiveTarget, *, wh
     a new playthrough. ``what`` labels the copy in the vault; ``expected``: the SHA-256 of the
     save the app read (another version there now is refused). Raises :class:`EditRefused`
     (a slot that is not empty, a save with no playthrough id, an Xbox slot, the game running)."""
+    if source.platform != "steam" or target.platform != "steam":
+        raise EditRefused("only Steam saves can be duplicated for now")   # Steam's meta layout
     _gates(ctx, [source, target])
     if (source.platform, source.account_key, source.slot, source.instance) == (
             target.platform, target.account_key, target.slot, target.instance):

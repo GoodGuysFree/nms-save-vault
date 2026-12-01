@@ -96,6 +96,21 @@ def main() -> int:
                          restore_accountdata=spec.get("accountdata", False))
     elif spec["op"] == "backup":
         ops.create_full_backup(vault, live, include_cache=False)
+    elif spec["op"] == "edit":                  # an app's edit of live saves (Xbox: 2026-12-01)
+        from nms_save_vault.core.liveops import classic
+        from nms_save_vault.core.liveops.edit import plan_edit, plan_edits
+        from nms_save_vault.core.liveops.execute import execute
+        from nms_save_vault.core.savepatch import AddMember
+
+        ctx, ref = classic.open_context(vault, live)
+        ctx.clock = lambda: 1_790_000_000.0      # every run writes the same save times
+        edits = [AddMember((), "Units", b"4242")]
+        targets = [ref.target(slot) for slot in spec["slots"]]
+        plan = (plan_edit(ctx, targets[0], edits, what="kill test") if len(targets) == 1 else
+                plan_edits(ctx, [(t, edits, None) for t in targets], what="kill test"))
+        outcome = execute(ctx, plan, plan.confirmations)
+        if outcome.status != "done":
+            raise SystemExit(f"the edit did not go through: {outcome}")
     else:
         raise SystemExit(f"unknown op {spec['op']!r}")
     if mode == "record":

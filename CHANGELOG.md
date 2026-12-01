@@ -15,6 +15,12 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
   When an app such as NMS Savecraft changes where a save says the player is (its summary,
   "Within ..."), the part of the save the game's load screen reads now says the same.
   First released as core 0.6.5.2.
+- Apps sharing the vault can edit Xbox and Game Pass saves.
+  An edit by an app such as NMS Savecraft is now made on Xbox as on Steam: kept in the
+  vault first, written with the game's second copy of the slot, rolled back on any failure
+  and undone exactly, and finished or put back after a crash or power cut. Several Xbox
+  saves change together; a change across Steam and Xbox together is refused. First released
+  as core 0.6.5.3.
 
 ## 0.6.5 - 2026-11-30
 
