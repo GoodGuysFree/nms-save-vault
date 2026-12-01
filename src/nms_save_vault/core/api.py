@@ -12,7 +12,8 @@ It reads where the saves and the vault are, the saves on disk and what is in the
 inventory slot by slot: :func:`inventories_of`; every asset with the key that tells it apart
 across versions and saves: :func:`assets_of`), the
 vault's stored versions, and which versions an app made (the last version before it changed
-a slot). It writes live saves one way only: an edit of a live Steam save, and its undo, through
+a slot). It writes live saves one way only: an edit of a live save (Steam, GOG, or Xbox and
+Game Pass), and its undo, through
 a :class:`LiveSession` - the same preserve, journal, check, rollback and undo as every write NMS
 Save Vault makes, under the same lock, so the two apps never write at once. In the vault it
 also pins entries and versions, and thins the vault when the user asks (:func:`plan_thin`
@@ -728,8 +729,9 @@ class LiveSession:
         the vault's label ("rename ship 'Ark'"). ``expected``: the SHA-256 of the save data the
         edits were made from; when the slot loads another version now, the edit is refused
         (its places mean other things there). The edited version is kept in the vault before
-        this returns. Raises :class:`EditRefused` (a save this core does not edit: an Xbox
-        slot, a newer game, an old container; or one that cannot be written now: the game
+        this returns. Steam and Xbox (Game Pass) slots alike; an Xbox edit is written with the
+        game's second copy (xgs) of the slot. Raises :class:`EditRefused` (a save this core
+        does not edit: a newer game, an old container; or one that cannot be written now: the game
         running, an interrupted write waiting), :class:`PatchRefused` (an edit that cannot
         be made exactly), :class:`TargetError` (a slot no write may use) or a
         :class:`StoreError` (the vault busy with another app's write, or unreachable).
@@ -752,7 +754,9 @@ class LiveSession:
         them leaves the ones before it written: list the slot that receives first, so that
         such a crash can only leave a copy in both, never in neither. When the game then
         saves one of them, the write can only be left as it is (it is not put back slot by
-        slot). Raises as :meth:`plan_edit` does."""
+        slot). On Xbox the slots of one account go in with one index write: all or none.
+        The slots are all Steam or all Xbox: a change across the two is refused. Raises as
+        :meth:`plan_edit` does."""
         ctx = self._now()
         return WritePlan(plan_edits(ctx, [(_canonical(ctx, t), savepatch.as_steps(e), x)
                                           for t, e, x in edits],
