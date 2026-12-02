@@ -395,6 +395,9 @@ is. While `same_release` is true, the Xbox guard is raised with the Steam guard,
 waiting for an Xbox save from the new game. Otherwise it waits for one. Xbox 7.15.0 is not the
 Steam 7.15.1 build (`same_release` false), so its guard stayed at 4234 until the owner's Xbox save
 of 2026-11-26 showed BaseVersion 4235 and meta format 2004, and decoded: the guard is now 4235.
+Steam 7.16 (build 27085133, 2026-12-02) writes BaseVersion 4236, so the Steam guard is 4236; the
+Xbox app (7.15.0) and GOG (7.15.1) are not that build, and their guards stay at 4235 until they
+update.
 
 GOG writes the Steam format into its `DefaultUser` folder, so its saves are platform `"steam"`
 everywhere. Only the game it runs can lag Steam's, so that folder has a guard of its own,

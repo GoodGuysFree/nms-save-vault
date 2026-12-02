@@ -33,11 +33,12 @@ GOG = "gog"
 
 #: Raise these (and only these) after the maintenance steps pass for a new game version.
 KNOWN = {
-    # 4235: Steam build 26918301 (NMS.exe 186686, 2026-11-25); Xbox 7.15.0 (not the Steam
-    # build: INSTALLED.json same_release false) by the owner's Xbox save of 2026-11-26
-    "steam": KnownFormat(formats.META_FORMAT_4, 4235, ("saveN.hg chunked LZ4 (HGSAVEV1)",)),
+    # 4236: Steam 7.16, build 27085133 (NMS.exe 187408, 2026-12-02). Xbox 4235: Xbox 7.15.0
+    # (not the Steam build: INSTALLED.json same_release false) by the owner's Xbox save of
+    # 2026-11-26; it waits for the Xbox app's 7.16
+    "steam": KnownFormat(formats.META_FORMAT_4, 4236, ("saveN.hg chunked LZ4 (HGSAVEV1)",)),
     "xbox": KnownFormat(formats.META_FORMAT_4, 4235, ("containers.index blob (GameSaveBlob)",)),
-    # 4235: GOG NMS.exe 186923, the build of Steam 7.15.1 (INSTALLED.json gog_same_release)
+    # 4235: GOG NMS.exe 186923, the build of Steam 7.15.1; it waits for GOG's 7.16
     GOG: KnownFormat(formats.META_FORMAT_4, 4235, ("saveN.hg chunked LZ4 (HGSAVEV1)",)),
 }
 #: A container kind not listed here stays refused (never decoded): lz4_block.UnsupportedContainer.

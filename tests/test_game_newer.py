@@ -70,7 +70,19 @@ def test_steam_and_xbox_know_the_7_15_saves():
     4235, meta format 2004, and decodes."""
     for platform in ("steam", "xbox"):
         assert not gameversion.newer(platform, formats.META_FORMAT_4, 4235)
-        assert gameversion.newer(platform, formats.META_FORMAT_4, 4236)
+    assert gameversion.newer("xbox", formats.META_FORMAT_4, 4236)   # Steam's 4236: 7.16, below
+
+
+def test_steam_knows_7_16_s_saves_and_xbox_and_gog_wait_for_their_update():
+    """Patch day 2026-12-02: Steam 7.16 (build 27085133, NMS.exe 187408) writes BaseVersion
+    4236, meta format 2004 unchanged (game-data research: one save field and one account field
+    added, nothing removed or retyped). The Xbox app is still 7.15.0 and GOG 7.15.1
+    (INSTALLED.json: same_release and gog_same_release false), so their guards stay at 4235."""
+    assert not gameversion.newer("steam", formats.META_FORMAT_4, 4236)
+    assert gameversion.newer("steam", formats.META_FORMAT_4, 4237)
+    for waiting in ("xbox", gameversion.GOG):
+        assert not gameversion.newer(waiting, formats.META_FORMAT_4, 4235)
+        assert gameversion.newer(waiting, formats.META_FORMAT_4, 4236)
 
 
 def test_a_newer_source_blocks_place_and_is_stated_in_plain_words(world):

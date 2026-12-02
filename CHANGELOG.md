@@ -7,6 +7,10 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- Steam saves from the 7.16 update are supported.
+  Saves written by No Man's Sky 7.16 on Steam can be moved, restored and edited again. The
+  Xbox app and GOG are still on 7.15: a 7.16 save is not put into their folders until they
+  update, as their game could not load it.
 - Apps sharing the vault can show the player's name.
   The core library gives the name the game stamped on the save's own player
   (`player_name()`), to show only, as the game shows it in a title; the core keeps it
