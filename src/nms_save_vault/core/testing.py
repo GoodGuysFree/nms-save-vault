@@ -8,17 +8,22 @@ module and :mod:`.api`, nothing else of the core.
 from __future__ import annotations
 
 import json
+import os
 import struct
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import formats, gameversion, lz4_block, meta, slotmap
+from . import formats, gameversion, lz4_block, meta, msstore, slotmap
 from .hashname import key
 from .liveops.faults import FaultInjector, SimulatedCrash
 
 __all__ = ["SimulatedCrash", "crash_during", "game_closed", "obfuscated", "write_account",
-           "write_steam_save"]
+           "write_steam_save", "write_xbox_save"]
+
+#: The Xbox account folder :func:`write_xbox_save` writes into unless told another (made up).
+XBOX_ACCOUNT = "0000000000000001_29070100B936489ABCE8B9AF3980429C"
+_FILETIME_EPOCH = 11_644_473_600       # seconds from 1601-01-01 (FILETIME) to 1970-01-01
 
 
 @contextmanager
@@ -151,3 +156,59 @@ def write_steam_save(folder: str | Path, slot: int, root: dict, *, member: int =
     (folder / slotmap.meta_filename(file_no)).write_bytes(
         meta.encrypt(bytes(plain), slotmap.storage_ordinal(file_no)))
     return data_path
+
+
+def write_xbox_save(folder: str | Path, slot: int, root: dict, *, member: int = 0,
+                    name: str = "", play_time: int = 0, playthrough: int = 0x1234,
+                    saved_at: int = 1_790_000_000,
+                    base_version: int = gameversion.KNOWN["xbox"].base_version,
+                    account: str = XBOX_ACCOUNT, xgs: bool = False) -> Path:
+    """Write save ``member`` (0: ``Slot<N>Auto``, 1: ``Slot<N>Manual``) of Xbox (Game Pass)
+    slot ``slot`` into the account folder ``folder/wgs/<account>`` (``folder`` stands for a
+    Game Pass package's SystemAppData), as the game writes it: its blobs and their container
+    file, recorded in the account's ``containers.index`` (made when there is none), ``root``
+    given with readable field names and stored compressed, ending in one NUL, with a 360-byte
+    meta whose size, name, play time, playthrough id, save time and game version are set.
+    Another call adds a slot to the same account or replaces that save. ``xgs``: also keep
+    the game's second copy (``folder/xgs/<account>``) of every save in step; once there, it
+    is kept in step by every later call. The index reads as written at the newest save's
+    time, so a write right after is not refused while "Xbox is still syncing". Returns the
+    account folder."""
+    if not 1 <= slot <= formats.MAX_SAVE_SLOTS or member not in (0, 1):
+        raise ValueError(f"no Xbox save {slot}/{member}")
+    encoded = name.encode("utf-8")
+    if len(encoded) >= formats.NAME_FIELD_LENGTH:
+        raise ValueError("a save name must be under 128 bytes")
+    acct = Path(folder) / "wgs" / account
+    acct.mkdir(parents=True, exist_ok=True)
+    index = acct / "containers.index"
+    if not index.exists():
+        info = msstore.XboxIndexInfo(
+            process_id="test", account_id=account.split("_")[0],
+            sync_state=msstore.INDEX_SYNC_MODIFIED,
+            filetime=(saved_at + _FILETIME_EPOCH) * 10_000_000, container_count=0)
+        index.write_bytes(msstore.build_containers_index(info, []))
+    raw = json.dumps(obfuscated(root), ensure_ascii=False,
+                     separators=(",", ":")).encode("utf-8", "surrogateescape") + b"\x00"
+    plain = bytearray(msstore.MS_META_LEN_WORLDS_II)
+    for offset, fmt, value in (
+            (msstore.MS_OFF_BASE_VERSION, "<I", base_version),
+            (msstore.MS_OFF_GAME_MODE, "<H", 1),
+            (msstore.MS_OFF_TOTAL_PLAY_TIME, "<Q", play_time),
+            (msstore.MS_OFF_SIZE, "<I", len(raw)),
+            (msstore.MS_OFF_DIFFICULTY, "<I", 2),
+            (msstore.MS_OFF_SLOT_ID, "<Q", playthrough),
+            (msstore.MS_OFF_TIMESTAMP, "<I", saved_at),
+            (msstore.MS_OFF_META_FORMAT, "<I", formats.META_FORMAT_4)):
+        struct.pack_into(fmt, plain, offset, value)
+    plain[msstore.MS_OFF_NAME:msstore.MS_OFF_NAME + len(encoded)] = encoded
+    if xgs:
+        (Path(folder) / "xgs" / account).mkdir(parents=True, exist_ok=True)
+    msstore.write_save(acct, f"Slot{slot}{'Auto' if member == 0 else 'Manual'}",
+                       lz4_block.compress(raw), bytes(plain), float(saved_at),
+                       create_if_missing=True)
+    if xgs:
+        msstore.mirror_xgs(acct)            # the saves written before the copy was asked for
+    written = msstore.parse_containers_index(acct)[0].last_write
+    os.utime(index, (written, written))
+    return acct
