@@ -87,6 +87,32 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.6.6 - 2026-12-02
+
+- Steam saves from the 7.16 update are supported.
+  Saves written by No Man's Sky 7.16 on Steam can be moved, restored and edited again. The
+  Xbox app and GOG are still on 7.15: a 7.16 save is not put into their folders until they
+  update, as their game could not load it.
+- Apps sharing the vault can show the player's name.
+  The core library gives the name the game stamped on the save's own player
+  (`player_name()`), to show only, as the game shows it in a title; the core keeps it
+  nowhere. Additive: the core's API version stays 1. First released as core 0.6.5.1.
+- Edits by apps sharing the vault reach the load screen.
+  When an app such as NMS Savecraft changes where a save says the player is (its summary,
+  "Within ..."), the part of the save the game's load screen reads now says the same.
+  First released as core 0.6.5.2.
+- Apps sharing the vault can edit Xbox and Game Pass saves.
+  An edit by an app such as NMS Savecraft is now made on Xbox as on Steam: kept in the
+  vault first, written with the game's second copy of the slot, rolled back on any failure
+  and undone exactly, and finished or put back after a crash or power cut. Several Xbox
+  saves change together; a change across Steam and Xbox together is refused. First released
+  as core 0.6.5.3.
+- Apps sharing the vault can unlock rewards on Xbox.
+  The core library reads an Xbox or Game Pass account's own data and writes an app's unlocks
+  into it as on Steam: kept in the vault first, written with the game's second copy, rolled
+  back on any failure, undone, and finished or put back after a crash or power cut. It waits
+  while Xbox may be syncing. First released as core 0.6.5.4.
+
 ## 0.6.5 - 2026-11-30
 
 - Help > Changelog shows what changed in every release.

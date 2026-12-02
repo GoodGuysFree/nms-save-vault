@@ -7,6 +7,8 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+## 0.6.6 - 2026-12-02
+
 - Steam saves from the 7.16 update are supported.
   Saves written by No Man's Sky 7.16 on Steam can be moved, restored and edited again. The
   Xbox app and GOG are still on 7.15: a 7.16 save is not put into their folders until they
