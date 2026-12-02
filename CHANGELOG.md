@@ -7,6 +7,8 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+## 0.6.7 - 2026-12-02
+
 - GOG saves from the 7.16 update are supported.
   GOG updated to No Man's Sky 7.16 the same day as Steam: its 7.16 saves can be moved,
   restored and edited, and a Steam 7.16 save can go into the GOG folder again. The Xbox app is
