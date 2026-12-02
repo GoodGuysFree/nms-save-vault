@@ -124,6 +124,24 @@ def _xbox_edit_sandbox(root: Path, case: str) -> Path:
     return root
 
 
+def _xbox_unlock_sandbox(root: Path) -> Path:
+    """An Xbox account with its account data and the game's second copy (xgs), into whose
+    account data an app writes an unlock (GGF 2026-12-02)."""
+    from nms_save_vault.core import testing
+
+    vault = Vault(root / "vault")
+    vault.ensure()
+    vstore.create_store(vault.root)
+    testing.write_xbox_save(root / "Packages", 1, {"PlayerStateData": {"Units": 1}},
+                            account=XBOX, xgs=True, saved_at=1_700_000_000)
+    testing.write_xbox_account(root / "Packages", {"UserSettingsData": {
+        "UnlockedTitles": ["^T_A"], "UnlockedSpecials": []}}, account=XBOX, xgs=True,
+        saved_at=1_700_000_000)
+    spec = {"live": f"Packages/wgs/{XBOX}", "tree": "Packages", "xbox": True, "op": "unlock"}
+    (root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    return root
+
+
 def _mirror(live: Path, twin: Path) -> None:
     for c in msstore.parse_containers_index(live)[1]:
         (twin / c.identifier).mkdir(parents=True, exist_ok=True)
@@ -134,6 +152,8 @@ def _mirror(live: Path, twin: Path) -> None:
 def _sandbox(root: Path, case: str) -> Path:
     if case.startswith("xbox-edit"):
         return _xbox_edit_sandbox(root, case)
+    if case == "xbox-unlock":
+        return _xbox_unlock_sandbox(root)
     if case.startswith("xbox"):
         return _xbox_sandbox(root, case)
     return _steam_sandbox(root, case)
@@ -295,7 +315,7 @@ def _check(sandbox: Path, case: str, before: dict, after: dict, happened: dict, 
 
 
 CASES = ["restore", "restore-account", "restore-into-no-account", "backup", "legacy-backup",
-         "xbox-restore", "xbox-restore-no-account", "xbox-edit", "xbox-edit-pair"]
+         "xbox-restore", "xbox-restore-no-account", "xbox-edit", "xbox-edit-pair", "xbox-unlock"]
 
 
 @pytest.mark.parametrize("case", CASES)

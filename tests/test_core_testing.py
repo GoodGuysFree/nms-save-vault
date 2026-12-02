@@ -30,6 +30,10 @@ PINNED = {
         f"{gameversion.KNOWN['xbox'].base_version}, "
         "account: 'str' = '0000000000000001_29070100B936489ABCE8B9AF3980429C', "
         "xgs: 'bool' = False) -> 'Path'"),
+    "write_xbox_account": (
+        "(folder: 'str | Path', root: 'dict', *, saved_at: 'int' = 1790000000, "
+        "account: 'str' = '0000000000000001_29070100B936489ABCE8B9AF3980429C', "
+        "xgs: 'bool' = False) -> 'Path'"),
 }
 
 
@@ -175,3 +179,15 @@ def test_an_xbox_edit_and_its_undo_go_through_the_session(tmp_path, monkeypatch)
         assert _sha(api.scan_save_dir(acct).slots[1].b.data_path) == before
     finally:
         appinfo.set_app(previous.name, previous.version)
+
+
+def test_an_xbox_account_s_data_written_for_a_test_reads_back(tmp_path):
+    """As the game keeps it: one bare LZ4 block, its size in the meta (GGF 2026-12-02)."""
+    testing.write_xbox_save(tmp_path, 1, ROOT)
+    acct = testing.write_xbox_account(tmp_path, {"UserSettingsData": {"UnlockedTitles": ["^A"]}},
+                                      xgs=True)
+    assert api.get(api.read_account(acct), "UserSettingsData", "UnlockedTitles") == ["^A"]
+    rec = next(c for c in msstore.parse_containers_index(acct)[1] if c.identifier == "AccountData")
+    twin = tmp_path / "xgs" / acct.name / "AccountData"
+    assert (twin / "data").read_bytes() == rec.data_file.read_bytes()
+    assert api.scan_save_dir(acct).slots[1].a.valid           # the slot is still there

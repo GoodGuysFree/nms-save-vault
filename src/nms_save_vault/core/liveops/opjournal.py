@@ -351,12 +351,17 @@ def open_ops(ctx: OpContext) -> list[OpRecord]:
 def last_activity(ctx: OpContext, ref: LiveRef) -> float | None:
     """When this machine's most recent op on ``ref`` last wrote a lifecycle event (epoch
     seconds): the app's own last write to that account cannot be told from the game's or
-    a sync's without it. ``verify`` events are later looks, not writes."""
+    a sync's without it. ``verify`` events are later looks, not writes. An op on the account's
+    data (an unlock) names the account, not a slot: on Xbox it writes the same index."""
     from .targets import same_folder
     latest = None
     for rec in read_ops(ctx).values():
+        refs = [t.ref for t in rec.targets]
+        named = account_ref(rec)
+        if named is not None:
+            refs.append(named)
         if rec.machine != ctx.machine_id or not any(
-                t.ref == ref or same_folder(ctx, t.ref, ref) for t in rec.targets):
+                r == ref or same_folder(ctx, r, ref) for r in refs):
             continue
         for e in rec.events:
             if e["event"] == "verify":
@@ -629,14 +634,17 @@ def xbox_plan_to_json(plan: msstore.XboxPairPlan) -> dict:
     }
 
 
-def xbox_plan_from_json(value: object, folder: Path, *, slot: int,
-                        slots: Iterable[int] = ()) -> msstore.XboxPairPlan:
+def xbox_plan_from_json(value: object, folder: Path, *, slot: int = 0,
+                        slots: Iterable[int] = (), account: bool = False
+                        ) -> msstore.XboxPairPlan:
     """Decode and check against the op's ``slot``: only that slot's two records, blob files
     and dirs that belong to those records (new files and dirs to the records the op wrote,
     replaced blobs to the records it replaced), so a damaged journal can never point a
-    rollback elsewhere. Anything else is a damaged record (JournalError): never acted on."""
+    rollback elsewhere. Anything else is a damaged record (JournalError): never acted on.
+    ``account``: the plan of an account write, its ``AccountData`` record alone."""
     d = _obj(value)
-    idents = {f"Slot{n}{p}" for n in {slot, *slots} for p in ("Auto", "Manual")}
+    idents = {"AccountData"} if account else {
+        f"Slot{n}{p}" for n in {slot, *slots} for p in ("Auto", "Manual")}
     blobs = []
     for b in _list(d.get("blobs")):
         b = _obj(b)

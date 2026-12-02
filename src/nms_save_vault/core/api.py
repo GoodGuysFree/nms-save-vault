@@ -359,10 +359,11 @@ def player_name(root: dict, platform: str) -> str | None:
 
 
 def read_account(folder: str | Path) -> dict | None:
-    """The account data of the Steam save folder ``folder`` (settings and the rewards unlocked
-    for the whole account: ``UserSettingsData`` ``UnlockedSpecials``, ...), read now, as a
-    decoded root to read with :func:`get`; None when there is none to read (no file,
-    unreadable data, an Xbox account, whose account data is not read yet)."""
+    """The account data of the save folder ``folder`` (settings and the rewards unlocked for
+    the whole account: ``UserSettingsData`` ``UnlockedSpecials``, ...), read now, as a decoded
+    root to read with :func:`get`: a Steam (or GOG) folder's account file, an Xbox (Game Pass)
+    account's AccountData record; None when there is none to read (no file or record,
+    unreadable data)."""
     return accountdata.read(folder, platform_of(folder))
 
 
@@ -826,7 +827,9 @@ class LiveSession:
         """The plan to add reward ids to the account data of the save folder ``folder``
         (``unlocks``: a list of :data:`UNLOCK_LISTS` -> the ids, as the game keeps them), so
         the game offers them to every save of that account. Ids it holds already are left
-        out. Raises ``ValueError`` for a list or an id no app may add and
+        out. Steam and Xbox (Game Pass) accounts alike; an Xbox account's is written with the
+        game's second copy (xgs), and waits while Xbox may be syncing (``XBOX_SYNC_BUSY``).
+        Raises ``ValueError`` for a list or an id no app may add and
         :class:`TargetError` for a folder this session holds none of or no write may use."""
         slot = self.slot_at(folder, 1)
         if slot is None:

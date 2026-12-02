@@ -1075,16 +1075,21 @@ class XboxPairPlan:
                                                  # "" = no file; None = no folder
 
 
-def prepare_pair(folder: str | Path, writes: Sequence[XboxRecordWrite]) -> XboxPairPlan:
+def prepare_pair(folder: str | Path, writes: Sequence[XboxRecordWrite], *,
+                 account: bool = False) -> XboxPairPlan:
     """Plan the records of one write: new blob names, new record bytes, the patched header,
     the xgs pre-image. Reads only. A record's FILETIME never goes back from its old one, and
     the records keep the order of their ``when`` strictly (the loading member is written
-    latest). Raises :class:`XgsMismatch` when xgs holds bytes wgs does not."""
+    latest). Raises :class:`XgsMismatch` when xgs holds bytes wgs does not. ``account``: the
+    write is the account's own ``AccountData`` record alone (an unlock, 2026-12-02)."""
     folder = Path(folder)
     idents = [w.identifier for w in writes]
     if not writes or len(set(idents)) != len(idents):
         raise ValueError("a pair write names each save once")
-    if any(_slot_member(i) is None for i in idents):
+    if account:
+        if idents != ["AccountData"]:
+            raise ValueError("an account write is its AccountData record alone")
+    elif any(_slot_member(i) is None for i in idents):
         raise ValueError("only slot saves are written; account records never are")
     raw = (folder / "containers.index").read_bytes()
     header, records, _trailer = split_index(raw)

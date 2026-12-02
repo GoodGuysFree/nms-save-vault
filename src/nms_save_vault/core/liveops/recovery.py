@@ -586,8 +586,7 @@ def _account_pending(ctx: OpContext, rec: opjournal.OpRecord,
     if rec.status == "failed":
         return item("failed", "back", ("back", "leave"))
     if found.state == "post":
-        if game_free and auto:
-            account.finish(ctx, rec.op_id, validated=rec.status == "validated")
+        if game_free and auto and account.finish_stopped(ctx, rec, found):
             _say(ctx, rec, "finished")
             return None
         return item("complete", "forward", ("forward", "back"))
@@ -626,10 +625,11 @@ def _account_resolve(ctx: OpContext, rec: opjournal.OpRecord, choice: Choice) ->
     if choice == "forward":
         if found.state != "post":
             return refused(op_id, "NOT_OFFERED", "That change can only be put back or left.")
-        account.finish(ctx, op_id, validated=rec.status == "validated")
+        if not account.finish_stopped(ctx, rec, found):
+            return refused(op_id, "SLOT_CHANGED", ACCOUNT_TEXTS["superseded"].format(label=label))
         return OpOutcome(op_id, "done", f"The change to {label} is finished.", (), None, "n/a",
                          None)
-    if account.put_back(ctx, op_id, found.snapshot_id, found.folder, found.pre):
+    if account.put_back_stopped(ctx, op_id, found):
         return OpOutcome(op_id, "rolled_back", f"{label[:1].upper()}{label[1:]} is as it was "
                          f"before the change.", (), None, "n/a", None)
     return OpOutcome(op_id, "failed", f"{label[:1].upper()}{label[1:]} could not be put back; "

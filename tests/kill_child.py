@@ -111,6 +111,16 @@ def main() -> int:
         outcome = execute(ctx, plan, plan.confirmations)
         if outcome.status != "done":
             raise SystemExit(f"the edit did not go through: {outcome}")
+    elif spec["op"] == "unlock":                # an app's unlock in an account's data
+        from nms_save_vault.core.liveops import classic
+        from nms_save_vault.core.liveops.account import plan_unlock, write_unlock
+
+        ctx, ref = classic.open_context(vault, live)
+        ctx.clock = lambda: 1_790_000_000.0      # every run writes the same times
+        plan = plan_unlock(ctx, ref, {"UnlockedTitles": ["^T_NEW"]}, what="kill test")
+        outcome = write_unlock(ctx, plan)
+        if outcome.status != "done":
+            raise SystemExit(f"the unlock did not go through: {outcome}")
     else:
         raise SystemExit(f"unknown op {spec['op']!r}")
     if mode == "record":

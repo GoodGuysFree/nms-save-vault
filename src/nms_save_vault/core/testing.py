@@ -19,7 +19,7 @@ from .hashname import key
 from .liveops.faults import FaultInjector, SimulatedCrash
 
 __all__ = ["SimulatedCrash", "crash_during", "game_closed", "obfuscated", "write_account",
-           "write_steam_save", "write_xbox_save"]
+           "write_steam_save", "write_xbox_account", "write_xbox_save"]
 
 #: The Xbox account folder :func:`write_xbox_save` writes into unless told another (made up).
 XBOX_ACCOUNT = "0000000000000001_29070100B936489ABCE8B9AF3980429C"
@@ -179,15 +179,7 @@ def write_xbox_save(folder: str | Path, slot: int, root: dict, *, member: int = 
     encoded = name.encode("utf-8")
     if len(encoded) >= formats.NAME_FIELD_LENGTH:
         raise ValueError("a save name must be under 128 bytes")
-    acct = Path(folder) / "wgs" / account
-    acct.mkdir(parents=True, exist_ok=True)
-    index = acct / "containers.index"
-    if not index.exists():
-        info = msstore.XboxIndexInfo(
-            process_id="test", account_id=account.split("_")[0],
-            sync_state=msstore.INDEX_SYNC_MODIFIED,
-            filetime=(saved_at + _FILETIME_EPOCH) * 10_000_000, container_count=0)
-        index.write_bytes(msstore.build_containers_index(info, []))
+    acct = _xbox_account_folder(folder, account, saved_at)
     raw = json.dumps(obfuscated(root), ensure_ascii=False,
                      separators=(",", ":")).encode("utf-8", "surrogateescape") + b"\x00"
     plain = bytearray(msstore.MS_META_LEN_WORLDS_II)
@@ -202,13 +194,51 @@ def write_xbox_save(folder: str | Path, slot: int, root: dict, *, member: int = 
             (msstore.MS_OFF_META_FORMAT, "<I", formats.META_FORMAT_4)):
         struct.pack_into(fmt, plain, offset, value)
     plain[msstore.MS_OFF_NAME:msstore.MS_OFF_NAME + len(encoded)] = encoded
+    return _xbox_write(folder, acct, f"Slot{slot}{'Auto' if member == 0 else 'Manual'}",
+                       lz4_block.compress(raw), bytes(plain), saved_at, xgs)
+
+
+def _xbox_account_folder(folder: str | Path, account: str, saved_at: int) -> Path:
+    """The account folder, with an empty ``containers.index`` when it has none."""
+    acct = Path(folder) / "wgs" / account
+    acct.mkdir(parents=True, exist_ok=True)
+    index = acct / "containers.index"
+    if not index.exists():
+        info = msstore.XboxIndexInfo(
+            process_id="test", account_id=account.split("_")[0],
+            sync_state=msstore.INDEX_SYNC_MODIFIED,
+            filetime=(saved_at + _FILETIME_EPOCH) * 10_000_000, container_count=0)
+        index.write_bytes(msstore.build_containers_index(info, []))
+    return acct
+
+
+def _xbox_write(folder: str | Path, acct: Path, identifier: str, data: bytes, meta_bytes: bytes,
+                saved_at: int, xgs: bool) -> Path:
+    """One record written as the game writes it, the second copy kept in step when asked (or
+    there already), and the index dated as written at its newest record's time."""
     if xgs:
-        (Path(folder) / "xgs" / account).mkdir(parents=True, exist_ok=True)
-    msstore.write_save(acct, f"Slot{slot}{'Auto' if member == 0 else 'Manual'}",
-                       lz4_block.compress(raw), bytes(plain), float(saved_at),
+        (Path(folder) / "xgs" / acct.name).mkdir(parents=True, exist_ok=True)
+    msstore.write_save(acct, identifier, data, meta_bytes, float(saved_at),
                        create_if_missing=True)
     if xgs:
-        msstore.mirror_xgs(acct)            # the saves written before the copy was asked for
+        msstore.mirror_xgs(acct)            # the records written before the copy was asked for
     written = msstore.parse_containers_index(acct)[0].last_write
-    os.utime(index, (written, written))
+    os.utime(acct / "containers.index", (written, written))
     return acct
+
+
+def write_xbox_account(folder: str | Path, root: dict, *, saved_at: int = 1_790_000_000,
+                       account: str = XBOX_ACCOUNT, xgs: bool = False) -> Path:
+    """Write the account data of the Xbox (Game Pass) account ``folder/wgs/<account>`` (as
+    :func:`write_xbox_save`) as the game keeps it: the ``AccountData`` record, ``root`` given
+    with readable field names, stored as one bare LZ4 block (JSON ending in one NUL), and a
+    360-byte meta holding its size at 0x10. ``xgs`` and the index time: as
+    :func:`write_xbox_save`. Returns the account folder."""
+    acct = _xbox_account_folder(folder, account, saved_at)
+    raw = json.dumps(obfuscated(root), ensure_ascii=True, separators=(",", ":")).encode(
+        "ascii") + b"\x00"
+    plain = bytearray(msstore.MS_META_LEN_WORLDS_II)
+    struct.pack_into("<I", plain, 0, 1)            # as the game's own (its meaning not known)
+    struct.pack_into("<I", plain, msstore.MS_OFF_SIZE, len(raw))
+    return _xbox_write(folder, acct, "AccountData", lz4_block.compress_block(raw), bytes(plain),
+                       saved_at, xgs)

@@ -12,6 +12,14 @@ A write that stops part-way is found at the next start: both files as written fi
 as they were end it, anything else is put back from the snapshot (or left, if the user says
 so). Its journal record names no slot: an older core (0.3.9) reads every write target as a
 slot's, finds none here, and only offers to leave it.
+
+An Xbox (Game Pass) account keeps its account data as the ``AccountData`` record of its
+``containers.index``: one bare LZ4 block and a 360-byte meta whose size (0x10) is the only
+field written; the rest is kept as it is (GGF 2026-12-02, NMS Savecraft's request). It is
+written as an Xbox save is: new blobs, one new index, the game's second copy (xgs)
+mirrored, refused while Xbox may be syncing; journaled with its plan, so a cut-off write is
+finished (the index written: the mirror completed) or ended (the new blobs taken out), and a
+failure is put back exactly.
 """
 from __future__ import annotations
 
@@ -23,7 +31,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import accountdata, formats, meta, safety, savejson, savepatch
+from .. import accountdata, formats, lz4_block, meta, msstore, safety, savejson, savepatch
 from ..organizer.model import LiveRef, new_op_id, source_to_json
 from ..organizer.scanner import instance_of
 from ..organizer.store import StoreBusy as OrganizerBusy
@@ -35,7 +43,9 @@ from .errors import TargetError
 from .execute import _game_problem, append_quietly, refused
 from .faults import at
 from .model import OpOutcome, Warning
+from . import planner
 from .planner import recovery_pending, vault_problem, warning
+from .slots import read_account as _account_now
 from .targets import account_label, resolve_account
 
 KIND = "account_edit"
@@ -105,6 +115,37 @@ def _read(folder: Path) -> tuple[bytes, bytes] | None:
         return None
 
 
+def _files(platform: str, folder: Path) -> tuple[bytes, bytes] | None:
+    """The account's data and meta (Steam: its two files; Xbox: its AccountData record)."""
+    if platform == "xbox":
+        try:
+            return accountdata.xbox_files(folder)
+        except (OSError, ValueError):
+            return None
+    return _read(folder)
+
+
+def _settings_of(platform: str, data: bytes, meta_bytes: bytes) -> dict | None:
+    """The account's UserSettingsData, when its data is in the form this core writes back;
+    None otherwise. Raises ``SaveDecodeError`` or ``ValueError``."""
+    if platform == "xbox":
+        if len(meta_bytes) != msstore.MS_META_LEN_WORLDS_II or data.lstrip()[:1] == b"{":
+            return None                 # only the form the game writes is written back
+        return _settings(accountdata.xbox_text(data, meta_bytes))
+    return _settings(data) if _meta_ok(meta_bytes) else None
+
+
+def _xbox_busy(ctx: OpContext, acct) -> Warning | None:
+    """Xbox may be syncing the account (its index written just now, not by an app here)."""
+    if acct.account.platform != "xbox":
+        return None
+    try:
+        busy = planner._sync_busy(ctx, _account_now(ctx, acct))
+    except (OSError, TargetError):
+        busy = False
+    return warning("XBOX_SYNC_BUSY") if busy else None
+
+
 def check_unlocks(unlocks: Mapping[str, Sequence[str]]) -> list[tuple[str, str]]:
     """``unlocks`` as (list, id) pairs, each list one of :data:`UNLOCK_LISTS` and each id a
     reward id; raises ``ValueError`` for anything else."""
@@ -133,16 +174,17 @@ def plan_unlock(ctx: OpContext, account: LiveRef, unlocks: Mapping[str, Sequence
     blocked: list[Warning] = []
     adds: list[tuple[str, str]] = []
     pre = ("", "")
-    files = _read(acct.folder) if account.platform != "xbox" else None
-    if account.platform == "xbox":
-        blocked.append(warning("UNLOCK_XBOX"))
-    elif files is None:
+    files = _files(account.platform, acct.folder)
+    busy = _xbox_busy(ctx, acct)
+    if files is None:
         blocked.append(warning("NO_ACCOUNT_DATA"))
+    elif busy is not None:
+        blocked.append(busy)
     else:
         data, _meta = files
         pre = (_sha(data), _sha(_meta))
         try:
-            settings = _settings(data) if _meta_ok(_meta) else None
+            settings = _settings_of(account.platform, data, _meta)
         except (savejson.SaveDecodeError, ValueError):
             settings = None
         if settings is None:
@@ -192,14 +234,17 @@ def plan_unlock_undo(ctx: OpContext, op_id: str) -> AccountPlan:
     acct = resolve_account(ctx, account)
     label = account_label(ctx, account)
     what = f"undo: {preparing.get('note') or 'an unlock'}"
-    files = _read(acct.folder)
+    files = _files(account.platform, acct.folder)
     if files is None:
         return AccountPlan(acct.account, label, what, (), ("", ""),
                            (warning("NO_ACCOUNT_DATA"),), undo_of=op_id)
+    busy = _xbox_busy(ctx, acct)
+    if busy is not None:
+        return AccountPlan(acct.account, label, what, (), ("", ""), (busy,), undo_of=op_id)
     data, _meta = files
     pre = (_sha(data), _sha(_meta))
     try:
-        settings = _settings(data) if _meta_ok(_meta) else None
+        settings = _settings_of(account.platform, data, _meta)
     except (savejson.SaveDecodeError, ValueError):
         settings = None
     if settings is None:
@@ -307,10 +352,10 @@ def _settings(data: bytes) -> dict | None:
     return settings if isinstance(settings, dict) else None
 
 
-def _built(plan: AccountPlan, data: bytes, old_meta: bytes, now: int) -> tuple[bytes, bytes]:
-    """The new data and meta: the ids appended to their lists (each proven by a re-parse),
-    the meta with the new size and ``now``. Raises ``ValueError`` when either does not read
-    back as it should."""
+def _unlocked(plan: AccountPlan, data: bytes) -> bytes:
+    """``data`` (the JSON text and its NUL) with the ids appended to their lists, or taken
+    out (an undo), each proven by a re-parse. Raises ``ValueError`` when it does not read back
+    as it should."""
     text, nul, tail = data.partition(b"\x00")
     root = accountdata.decode(data)
     settings = root[savepatch._k("UserSettingsData")]
@@ -334,6 +379,13 @@ def _built(plan: AccountPlan, data: bytes, old_meta: bytes, now: int) -> tuple[b
     for name, rid in plan.removes:
         if after is None or after.get(savepatch._k(name)) != held[name]:
             raise ValueError("the account data does not read back with the unlocks taken out")
+    return new_data
+
+
+def _built(plan: AccountPlan, data: bytes, old_meta: bytes, now: int) -> tuple[bytes, bytes]:
+    """The new data and meta (Steam): :func:`_unlocked`, the meta with the new size and
+    ``now``. Raises ``ValueError`` when either does not read back as it should."""
+    new_data = _unlocked(plan, data)
     plain = meta.decrypt(old_meta, formats.ACCOUNT_STORAGE_ORDINAL)
     if meta.parse(plain, formats.ACCOUNT_STORAGE_ORDINAL).header != formats.META_HEADER \
             or len(plain) < _SIZE_AGAIN + 4:
@@ -346,6 +398,23 @@ def _built(plan: AccountPlan, data: bytes, old_meta: bytes, now: int) -> tuple[b
                       formats.ACCOUNT_STORAGE_ORDINAL)
     if not info.valid or (info.size_decompressed, info.size_disk) != (len(new_data),) * 2:
         raise ValueError("the account meta does not read back with the new size")
+    return new_data, new_meta
+
+
+def _built_xbox(plan: AccountPlan, data: bytes, old_meta: bytes) -> tuple[bytes, bytes]:
+    """The new data and meta of an Xbox account: :func:`_unlocked` of its text, as one bare
+    LZ4 block again, and the meta with the new size (0x10), nothing else. Raises
+    ``ValueError`` when either does not read back as it should."""
+    new_raw = _unlocked(plan, accountdata.xbox_text(data, old_meta))
+    new_data = lz4_block.compress_block(new_raw)
+    lz4_block.check_block_ends(new_data, len(new_raw))
+    out = bytearray(old_meta)
+    struct.pack_into("<I", out, accountdata.XBOX_SIZE_AT, len(new_raw))
+    new_meta = bytes(out)
+    changed = {i - i % 4 for i in range(len(old_meta)) if old_meta[i] != new_meta[i]}
+    if accountdata.xbox_text(new_data, new_meta) != new_raw or \
+            not changed <= {accountdata.XBOX_SIZE_AT}:
+        raise ValueError("the account data does not read back as written")
     return new_data, new_meta
 
 
@@ -365,7 +434,7 @@ def write_unlock(ctx: OpContext, plan: AccountPlan,
         return refused(None, "BUSY", "Another operation is still running. Try again in a moment.")
 
 
-def _write(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) -> OpOutcome:
+def _gate(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) -> OpOutcome | None:
     gate = vault_problem(ctx)
     if gate is not None:
         return refused(None, gate.code, gate.text)
@@ -375,6 +444,25 @@ def _write(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) -> OpOu
     pending = recovery_pending(ctx, [plan.account])     # any open op there (R22-3)
     if pending is not None:
         return refused(None, pending.code, pending.text)
+    return None
+
+
+def _done(plan: AccountPlan, op_id: str) -> OpOutcome:
+    if plan.removes:
+        n = len(plan.removes)
+        return OpOutcome(op_id, "done", f"{n} unlock{'s' if n != 1 else ''} taken out of "
+                         f"{plan.label}'s account data.", (), None, "n/a", None)
+    n = len(plan.adds)
+    return OpOutcome(op_id, "done", f"{n} unlock{'s' if n != 1 else ''} added to {plan.label}'s "
+                     f"account data.", (), None, "n/a", None)
+
+
+def _write(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) -> OpOutcome:
+    if plan.account.platform == "xbox":
+        return _write_xbox(ctx, plan, confirmed)
+    gated = _gate(ctx, plan, confirmed)
+    if gated is not None:
+        return gated
     acct = resolve_account(ctx, plan.account)
     files = _read(acct.folder)
     if files is None or (_sha(files[0]), _sha(files[1])) != plan.pre:
@@ -451,13 +539,117 @@ def _write(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) -> OpOu
                          + ("It is as it was." if back else "Put it back from the vault."),
                          (), None, "n/a", str(exc), "WRITE_FAILED")
     finish(ctx, op_id)
-    if plan.removes:
-        n = len(plan.removes)
-        return OpOutcome(op_id, "done", f"{n} unlock{'s' if n != 1 else ''} taken out of "
-                         f"{plan.label}'s account data.", (), None, "n/a", None)
-    n = len(plan.adds)
-    return OpOutcome(op_id, "done", f"{n} unlock{'s' if n != 1 else ''} added to {plan.label}'s "
-                     f"account data.", (), None, "n/a", None)
+    return _done(plan, op_id)
+
+
+def _kept_xbox(ctx: OpContext, entry_id: str) -> tuple[bytes, bytes] | None:
+    """The AccountData record a snapshot of an Xbox account holds."""
+    from ..store import listing
+    entry = listing.get_vault_entry(ctx.vault, ctx.versions, entry_id, live_roots=[])
+    if entry is None:
+        return None
+    with listing.open_entry_folder(ctx.vault, ctx.versions, entry, slots=[]) as folder:
+        return accountdata.xbox_files(folder)
+
+
+def _write_xbox(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) -> OpOutcome:
+    gated = _gate(ctx, plan, confirmed)
+    if gated is not None:
+        return gated
+    acct = resolve_account(ctx, plan.account)
+    busy = _xbox_busy(ctx, acct)
+    if busy is not None:
+        return refused(None, busy.code, busy.text)
+    files = _files("xbox", acct.folder)
+    if files is None or (_sha(files[0]), _sha(files[1])) != plan.pre:
+        return OpOutcome(None, "stale", "The account data changed since you opened this. "
+                         "Please check again.", (), None, "n/a", None, "STALE")
+    data, old_meta = files
+    try:
+        new_data, new_meta = _built_xbox(plan, data, old_meta)
+        xplan = msstore.prepare_pair(acct.folder, [msstore.XboxRecordWrite(
+            "AccountData", new_data, new_meta, ctx.clock())], account=True)
+    except msstore.XgsMismatch:
+        return refused(None, "XGS_MISMATCH", "The game's second copy of the account data "
+                       "differs from it. Start and quit the game once, then try again.")
+    except (ValueError, KeyError, IndexError, struct.error, OSError, savepatch.PatchRefused,
+            savejson.SaveDecodeError) as exc:
+        return refused(None, "ACCOUNT_DATA_UNREADABLE", f"The account data cannot be changed "
+                       f"({exc}). Nothing was changed.")
+    op_id = new_op_id(ctx.clock)
+    ref = {**source_to_json(acct.account)}
+    if not acct.account.instance:
+        ref["at"] = instance_of(acct.folder)
+    shas = {DATA: {"pre": plan.pre[0], "post": _sha(new_data)},
+            META: {"pre": plan.pre[1], "post": _sha(new_meta)}}
+    try:
+        opjournal.append(ctx, op_id, "preparing", {
+            "kind": KIND, "app": ctx.app(), "targets": [], "account": ref, "note": plan.what,
+            "adds": [list(a) for a in plan.adds], "removes": [list(r) for r in plan.removes],
+            "undo_of": plan.undo_of,
+            "confirmed": sorted(confirmed), "plan_digest": ""})
+    except (OrganizerBusy, StoreReadOnly) as exc:
+        return refused(None, "BUSY", f"The vault is busy. Try again. ({exc})")
+    except OSError as exc:
+        return refused(None, "VAULT_WRITE_FAILED", f"The vault could not record the change "
+                       f"({exc}). Nothing was changed.")
+    try:
+        snapshot = ctx.versions.add_from_live(
+            acct.folder, platform="xbox", account_key=acct.account.account_key,
+            kind="snapshot", label=f"auto: {KIND}", scope=CaptureScope(), op_id=op_id,
+            reason=KIND, app_version=ctx.app())
+        kept = _kept_xbox(ctx, snapshot.id)
+        if kept is None or (_sha(kept[0]), _sha(kept[1])) != plan.pre:
+            raise StoreError("the snapshot does not hold the account data as it is")
+    except (StoreError, OSError, ValueError) as exc:
+        append_quietly(ctx, op_id, "abandoned", {"reason": "snapshot_failed"})
+        return refused(op_id, "SNAPSHOT_FAILED", f"The safety snapshot failed ({exc}). Nothing "
+                       f"was changed.")
+    try:
+        opjournal.append(ctx, op_id, "writing", {"targets": [
+            {"account": ref, "snapshot_id": snapshot.id, "files": shas,
+             "xbox": opjournal.xbox_plan_to_json(xplan)}]})
+    except (OrganizerBusy, StoreReadOnly, OSError) as exc:
+        append_quietly(ctx, op_id, "abandoned", {"reason": "not_started"})
+        return refused(op_id, "VAULT_WRITE_FAILED", f"The vault could not record the change "
+                       f"({exc}). Nothing was changed.")
+    opjournal.write_marker(ctx, op_id, [plan.label])
+    game = _game_problem(ctx, confirmed)
+    if game is not None or _files("xbox", acct.folder) != files:
+        append_quietly(ctx, op_id, "abandoned",
+                       {"reason": "game_started" if game is not None else "stale"})
+        opjournal.remove_marker(ctx, op_id)
+        if game is not None:
+            return refused(op_id, game.code, game.text)
+        return OpOutcome(op_id, "stale", "The account data changed since you opened this. "
+                         "Please check again.", (), None, "n/a", None, "STALE")
+    try:
+        msstore.apply_pair(xplan, {"AccountData": (new_data, new_meta)}, ctx.faults)
+        if msstore.pair_index_state(xplan) != "post" or any(
+                s != "post" for s in msstore.pair_xgs_states(xplan).values()) \
+                or _files("xbox", acct.folder) != (new_data, new_meta):
+            raise OSError("the account data does not read back as written")
+    except (OSError, ValueError, msstore.IndexChanged) as exc:
+        back = _roll_back_xbox(ctx, op_id, xplan)
+        return OpOutcome(op_id, "rolled_back" if back else "failed",
+                         f"The account data could not be written ({exc}). "
+                         + ("It is as it was." if back else "Put it back from the vault."),
+                         (), None, "n/a", str(exc), "WRITE_FAILED")
+    msstore.finalize_pair(xplan)
+    finish(ctx, op_id)
+    return _done(plan, op_id)
+
+
+def _roll_back_xbox(ctx: OpContext, op_id: str, xplan: msstore.XboxPairPlan) -> bool:
+    """The Xbox account put back exactly (index, blobs, second copy); whether it is."""
+    try:
+        msstore.rollback_pair(xplan)
+    except (msstore.IndexChanged, msstore.RollbackError, OSError, ValueError):
+        append_quietly(ctx, op_id, "failed", {"reason": "rollback_failed"})
+        return False
+    append_quietly(ctx, op_id, "rolled_back", {})
+    opjournal.remove_marker(ctx, op_id)
+    return True
 
 
 def prepare_follow(ctx: OpContext, account: LiveRef, entry_id: str, *,
@@ -723,6 +915,7 @@ class Stopped:
     pre: tuple[str, str]
     state: str                          # pre / post / torn / other / unusable / unavailable
     problem: str = ""                   # unavailable: why its folder cannot be written now
+    xbox: msstore.XboxPairPlan | None = None    # an Xbox account's write: its plan
 
 
 def stopped(ctx: OpContext, rec: opjournal.OpRecord) -> Stopped:
@@ -737,10 +930,14 @@ def stopped(ctx: OpContext, rec: opjournal.OpRecord) -> Stopped:
         if account is None:
             raise ValueError("no account")
         folder = resolve_account(ctx, account).folder
+        xplan = (opjournal.xbox_plan_from_json(t["xbox"], folder, account=True)
+                 if account.platform == "xbox" else None)
     except (KeyError, TypeError, ValueError):
         return Stopped(None, "", ("", ""), "unusable")
     except TargetError as exc:          # the folder, for now: it waits (review R22-1)
         return Stopped(None, "", ("", ""), "unavailable", exc.detail)
+    if xplan is not None:
+        return Stopped(folder, snapshot_id, pre, _xbox_state(xplan), xbox=xplan)
     sweep_temp(folder, rec.op_id)      # a cut-off write's own temporary file
     shas = _shas_now(folder)
     if shas == pre:
@@ -752,3 +949,47 @@ def stopped(ctx: OpContext, rec: opjournal.OpRecord) -> Stopped:
     else:
         state = "other"
     return Stopped(folder, snapshot_id, pre, state)
+
+
+def _xbox_state(xplan: msstore.XboxPairPlan) -> str:
+    """Where a cut-off Xbox account write stopped: "pre" (the index as it was; the blobs it
+    wrote are taken out here), "post" (the index as written; its second copy as it was or as
+    written) or "other" (changed since: the owner's to decide). A cut-off write's temporary
+    files go first, as a slot's do (recovery runs under the live-op lock)."""
+    try:
+        msstore.sweep_pair_temp(xplan)
+        index = msstore.pair_index_state(xplan)
+        if index == "pre":
+            msstore.rollback_pair(xplan)        # only its own unlisted blobs go
+            return "pre"
+        if index == "post":
+            return "other" if "other" in msstore.pair_xgs_states(xplan).values() else "post"
+    except (msstore.IndexChanged, msstore.RollbackError, OSError, ValueError):
+        pass
+    return "other"
+
+
+def finish_stopped(ctx: OpContext, rec: opjournal.OpRecord, found: Stopped) -> bool:
+    """Finish a cut-off write found written (``post``): an Xbox account's second copy is
+    completed and its replaced blobs taken out first. False when that cannot be done."""
+    if found.xbox is not None:
+        try:
+            files = accountdata.xbox_files(found.folder)
+            (blob,) = found.xbox.blobs
+            if files is None or (_sha(files[0]), _sha(files[1])) != (blob.data_sha256,
+                                                                    blob.meta_sha256):
+                return False
+            msstore.complete_pair(found.xbox, {"AccountData": files})
+            msstore.finalize_pair(found.xbox)
+        except (msstore.IndexChanged, OSError, ValueError):
+            return False
+    finish(ctx, rec.op_id, validated=rec.status == "validated")
+    return True
+
+
+def put_back_stopped(ctx: OpContext, op_id: str, found: Stopped) -> bool:
+    """Put a cut-off write back: an Xbox account's exactly as it was (index, blobs, second
+    copy), a Steam account's two files from the snapshot."""
+    if found.xbox is not None:
+        return _roll_back_xbox(ctx, op_id, found.xbox)
+    return put_back(ctx, op_id, found.snapshot_id, found.folder, found.pre)
