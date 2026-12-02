@@ -80,9 +80,16 @@ def test_steam_knows_7_16_s_saves_and_xbox_and_gog_wait_for_their_update():
     (INSTALLED.json: same_release and gog_same_release false), so their guards stay at 4235."""
     assert not gameversion.newer("steam", formats.META_FORMAT_4, 4236)
     assert gameversion.newer("steam", formats.META_FORMAT_4, 4237)
-    for waiting in ("xbox", gameversion.GOG):
-        assert not gameversion.newer(waiting, formats.META_FORMAT_4, 4235)
-        assert gameversion.newer(waiting, formats.META_FORMAT_4, 4236)
+    assert not gameversion.newer("xbox", formats.META_FORMAT_4, 4235)
+    assert gameversion.newer("xbox", formats.META_FORMAT_4, 4236)    # GOG's 4236: below
+
+
+def test_gog_knows_7_16_s_saves_once_it_is_the_steam_build():
+    """GOG updated the same day: build 60265751958738515, NMS.exe 187408, every pak file the
+    Steam 7.16 build's (INSTALLED.json gog_same_release true), so its guard rises with Steam's
+    (owner decision 2026-11-26)."""
+    assert not gameversion.newer(gameversion.GOG, formats.META_FORMAT_4, 4236)
+    assert gameversion.newer(gameversion.GOG, formats.META_FORMAT_4, 4237)
 
 
 def test_a_newer_source_blocks_place_and_is_stated_in_plain_words(world):

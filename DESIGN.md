@@ -395,17 +395,16 @@ is. While `same_release` is true, the Xbox guard is raised with the Steam guard,
 waiting for an Xbox save from the new game. Otherwise it waits for one. Xbox 7.15.0 is not the
 Steam 7.15.1 build (`same_release` false), so its guard stayed at 4234 until the owner's Xbox save
 of 2026-11-26 showed BaseVersion 4235 and meta format 2004, and decoded: the guard is now 4235.
-Steam 7.16 (build 27085133, 2026-12-02) writes BaseVersion 4236, so the Steam guard is 4236; the
-Xbox app (7.15.0) and GOG (7.15.1) are not that build, and their guards stay at 4235 until they
-update.
+Steam 7.16 (build 27085133, 2026-12-02) writes BaseVersion 4236, so the Steam guard is 4236. The
+Xbox app (7.15.0) is not that build, and its guard stays at 4235 until it updates.
 
 GOG writes the Steam format into its `DefaultUser` folder, so its saves are platform `"steam"`
 everywhere. Only the game it runs can lag Steam's, so that folder has a guard of its own,
 `KNOWN["gog"]` (`gameversion.guard_for`). A save newer than it is not placed, swapped, restored
 or edited there (`GAME_NEWER`, the same code and text). The same rule applies as for Xbox
 (2026-11-26): while `INSTALLED.json`'s `gog_same_release` is true, the GOG guard is raised with
-the Steam guard. Otherwise it waits for a GOG save from the new game. It is 4235: GOG
-`NMS.exe` 186923 is the build of Steam 7.15.1.
+the Steam guard. Otherwise it waits for a GOG save from the new game. It is 4236: GOG updated to
+7.16 the same day as Steam (2026-12-02), and every file of its game is the Steam 7.16 build's.
 
 A save crosses platforms (Steam to Xbox, Xbox to Steam) only when both platforms' guards know
 its version. While one platform's app is still on the older game, a save from the newer game
