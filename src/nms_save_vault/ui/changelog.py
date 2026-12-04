@@ -87,6 +87,19 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.6.8 - 2026-12-04
+
+- Untested game versions now warn instead of refusing.
+  Every change the app makes writes only what it needs and copies the rest of the save as it
+  is, so a save from before No Man's Sky 7.00, or from a game newer than the app knows, is no
+  longer refused: the app warns first. Still refused: a save going into a game that may be too
+  old to load it (a newer Steam save into GOG or Xbox before they update), and a save whose
+  file layout is newer than the app knows. Apps sharing the vault get the same rule; the core
+  says which kind a save is (`game_version_status()`). Additive: the core's API version stays 1.
+- Xbox saves from the 7.16 update are supported.
+  The Xbox app updated to No Man's Sky 7.16: its saves can be moved, restored and edited
+  without a warning, and a Steam or GOG 7.16 save can go into Xbox again.
+
 ## 0.6.7 - 2026-12-02
 
 - GOG saves from the 7.16 update are supported.

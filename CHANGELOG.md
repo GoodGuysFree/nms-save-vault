@@ -7,7 +7,9 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
-- Saves from game versions the app was not tested with can be moved and changed.
+## 0.6.8 - 2026-12-04
+
+- Untested game versions now warn instead of refusing.
   Every change the app makes writes only what it needs and copies the rest of the save as it
   is, so a save from before No Man's Sky 7.00, or from a game newer than the app knows, is no
   longer refused: the app warns first. Still refused: a save going into a game that may be too
