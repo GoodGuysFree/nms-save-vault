@@ -7,6 +7,15 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- Clearer messages when another app changes your saves.
+  The core's words, as NMS Savecraft and NMS Save Vault both show them: a change NMS
+  Savecraft made is called its change, never "a move"; nothing sends you to a command only NMS
+  Save Vault has; each note about a slot names the slot (and which cloud has not uploaded it);
+  "Leave it" says what it leaves; the vault's trouble is said as it is (not connected, newer,
+  read-only), never "damaged" as a guess; and an edit no longer asks about pins or expeditions,
+  as the save never leaves its slot. The codes apps key on are unchanged. First released as
+  core 0.6.8.1.
+
 ## 0.6.8 - 2026-12-04
 
 - Untested game versions now warn instead of refusing.

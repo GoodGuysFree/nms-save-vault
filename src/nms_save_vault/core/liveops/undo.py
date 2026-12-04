@@ -28,6 +28,14 @@ VERIFY_ORDER = ("reverted", "deleted", "replaced", "pending", "expired", "supers
                 "confirmed")
 
 
+def _change_of(rec) -> str:
+    """What the op being undone is called: "the move", or another app's change."""
+    from ..appinfo import app_of, change_by
+
+    first = rec.events[0] if rec.events else {}
+    return change_by(app_of(first.get("app")))
+
+
 def plan_undo(ctx: OpContext, op_id: str) -> PlacePlan:
     """The plan that puts back what ``op_id`` replaced. Raises TargetError for a target no
     write may use; a move that cannot be undone gives a plan that says why (``blocked``)."""
@@ -66,7 +74,8 @@ def plan_undo(ctx: OpContext, op_id: str) -> PlacePlan:
         elif state == "progressed":
             played = slot.head.meta.play_time - e.written_play if slot.head else 0
             warnings.append(warning("PLAYED_SINCE", slot=rt.label, played=duration(played),
-                                    name=_name(slot)))      # the save that was played
+                                    name=_name(slot),       # the save that was played
+                                    change=_change_of(rec)))
     if blocks:
         return _with_blocks(_refusal(ctx, parts[0][0], "undo", blocks[0], parts[0][3]),
                             blocks, op_id)
@@ -90,7 +99,7 @@ def plan_undo(ctx: OpContext, op_id: str) -> PlacePlan:
             warnings.append(warning("NOT_IN_VAULT"))
         code = {"mixed": "MIXED_SLOT", "partial": "PARTIAL_SLOT"}.get(slot.state)
         if code:
-            warnings.append(warning(code))
+            warnings.append(warning(code, slot=rt.label))
     if len(loaded) >= 2 and not swap:
         # in the reverse order of the write: a move put the asset in its target first, so
         # its undo puts it back in its source first; an undo that dies between the two

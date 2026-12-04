@@ -191,6 +191,9 @@ def test_a_failed_rollback_is_offered_again_and_the_game_must_be_closed(world, m
     world.ctx.faults = FaultInjector(actions={"swapped:4": corrupt})
     outcome = execute(world.ctx, plan, plan.confirmations)
     assert outcome.status == "failed" and outcome.code == "ROLLBACK_FAILED"
+    # app-neutral: an app sharing the vault has no Recover command or snapshot restore
+    assert outcome.outcome.startswith("The move failed and ") and "Recover" not in outcome.outcome
+    assert "next time it starts" in outcome.outcome and "snapshot" not in outcome.outcome
     monkeypatch.setattr(steamwrite, "rollback", real)
     world.ctx.faults = None
     world.refresh()

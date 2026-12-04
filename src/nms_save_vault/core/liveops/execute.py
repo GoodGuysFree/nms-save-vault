@@ -410,7 +410,9 @@ def _not_kept(exc: PreserveFailed) -> _Abandon:
     if str(exc) == "store-unavailable":
         return _Abandon("preserve_failed", "VAULT_UPGRADE_NEEDED")
     if isinstance(cause, store_errors.StoreUnavailable):
-        return _Abandon("preserve_failed", "VAULT_UNAVAILABLE")
+        from .planner import VAULT_WHY
+
+        return _Abandon("preserve_failed", "VAULT_UNAVAILABLE", VAULT_WHY["unopened"])
     if isinstance(cause, store_errors.InsufficientSpace):
         return _Abandon("preserve_failed", "VAULT_SPACE")
     if isinstance(cause, (store_errors.StoreBusy, OrganizerBusy)):
@@ -485,9 +487,11 @@ def _prepare_xbox(wts: list[OpTarget]) -> None:
         try:
             plan = msstore.prepare_pair(folder, records)
         except msstore.XgsMismatch as exc:
+            labels = ", ".join(wt.rt.label for wt in group)
             raise _Abandon("not_started", "XGS_MISMATCH",
-                           "The game's second copy of this slot differs from its save. "
-                           "Start and quit the game once, then try again.") from exc
+                           f"{labels}: the Xbox app's sync copy does not match the save. Start "
+                           "the game, let it sync, quit it, then try again. Nothing was "
+                           "changed.") from exc
         payload = {r.identifier: (r.data, r.meta) for r in records}
         for wt in group:
             wt.xbox, wt.payload = plan, payload
@@ -680,9 +684,11 @@ def rollback_and_report(ctx: OpContext, op_id: str, plan: PlacePlan, applied: li
                                                "settled": settled_files(applied)})
         _oplog_quietly(ctx, op_id, plan, applied, "failed", confirmed, note, str(exc))
         return OpOutcome(op_id, "failed",
-                         f"The move failed and {labels} could not be put back automatically. "
-                         "Use Recover (recommended) or restore the folder from the safety "
-                         "snapshot.", (), None, "n/a", str(exc), "ROLLBACK_FAILED")
+                         f"{_change(ctx)} failed and {labels} could not be put back "
+                         "automatically. Don't load that save in the game yet: the app offers "
+                         "to put it back (recommended) the next time it starts. The save as it "
+                         "was before is in the vault.", (), None, "n/a", str(exc),
+                         "ROLLBACK_FAILED")
     append_quietly(ctx, op_id, "rolled_back", {"stage": stage, "error": str(exc),
                                                 "restored": True})
     _oplog_quietly(ctx, op_id, plan, applied, "rolled_back", confirmed, note, str(exc))
@@ -692,12 +698,18 @@ def rollback_and_report(ctx: OpContext, op_id: str, plan: PlacePlan, applied: li
         log.warning("op %s: the rollback was not recorded: %s", op_id, rec_exc)
     opjournal.remove_marker(ctx, op_id)
     saved = ("" if not kept else
-             " A file newer than the move's own was found there; your newer file was kept in "
+             " A file newer than the one written was found there; your newer file was kept in "
              + ", ".join(f"{Path(ctx.vault.root).name}/rollback-kept/{name}" for name in kept)
              + ".")
     return OpOutcome(op_id, "rolled_back",
-                     f"Nothing changed in {labels}. The move failed: {exc}{saved}", (), None,
-                     "n/a", str(exc), "ROLLED_BACK")
+                     f"Nothing changed in {labels}. {_change(ctx)} failed: {exc}{saved}", (),
+                     None, "n/a", str(exc), "ROLLED_BACK")
+
+
+def _change(ctx: OpContext) -> str:
+    """"The move", or the running app's change: never "a move" for another app's write."""
+    words = appinfo.change_by(appinfo.app_of(ctx.app()))
+    return words[0].upper() + words[1:]
 
 
 def settled_key(target, name: str) -> str:
@@ -915,9 +927,9 @@ def _stale(ctx: OpContext, plan: PlacePlan, op_id: str | None = None) -> OpOutco
 
 
 def warning_text(code: str) -> str:
-    from .planner import TEXTS
+    from .planner import TEXTS, warning
 
-    return TEXTS[code][1] if code in TEXTS else code
+    return warning(code).text if code in TEXTS else code
 
 
 def outcome_text(plan: PlacePlan, wts: list[OpTarget]) -> str:

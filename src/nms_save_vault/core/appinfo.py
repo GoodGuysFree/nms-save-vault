@@ -86,6 +86,19 @@ def checked(recorded: str) -> str:
     return recorded
 
 
+#: How an application is named to the owner, by its id.
+APP_NAMES = {VAULT: "NMS Save Vault", "nms-savecraft": "NMS Savecraft"}
+
+
+def change_by(app: str) -> str:
+    """What a write is called to the owner, by the id of the app that made it: NMS Save
+    Vault's own are moves; another app's is its change, never "a move" (GGF's G62 test,
+    2026-11-28: a Savecraft edit is written as a place)."""
+    if app in (VAULT, UNKNOWN):
+        return "the move"
+    return f"{APP_NAMES.get(app, app)}'s change"
+
+
 def app_of(recorded: object) -> str:
     """The application a recorded stamp names.
 

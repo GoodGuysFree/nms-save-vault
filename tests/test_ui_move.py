@@ -148,14 +148,14 @@ def test_the_game_running_blocks_every_slot_and_says_so(view, gui_app, running):
 
 
 def test_a_planned_block_is_shown_in_red_and_disables_the_button(view, gui_app, monkeypatch):
-    block = liveops.planner.warning("VAULT_UNAVAILABLE")
+    block = liveops.planner.vault_unavailable("unreachable")
     real = M.plan_place
     monkeypatch.setattr(M, "plan_place", lambda *a: dataclasses.replace(real(*a), blocked=(block,)))
     d = _open(view, gui_app)
     _wait(gui_app, lambda: d.plan is not None)
     assert d.plan.blocked and d.apply_button.instate(["disabled"])
     row = d.warnings.winfo_children()[0]
-    assert row.severity == "block" and "not reachable" in row.winfo_children()[1].cget("text")
+    assert row.severity == "block" and "cannot be reached" in row.winfo_children()[1].cget("text")
     for var in d._confirm_vars.values():
         var.set(True)
     d._update_apply()

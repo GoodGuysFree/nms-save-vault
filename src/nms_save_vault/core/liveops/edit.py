@@ -79,12 +79,19 @@ def _still(ctx: OpContext, target: LiveTarget, base: dict) -> None:
                           f"the change again")
 
 
+#: What a placement says that an edit, which changes a slot's own save where it is, does not:
+#: no second copy of its playthrough (TWIN_LIVE), nothing taken out of the slot (the pin and
+#: expedition notes), and the slot's other save written back as it is (STALE_SOURCE_MIXED;
+#: MIXED_SLOT says the slot holds two playthroughs).
+_NOT_FOR_EDITS = frozenset({"TWIN_LIVE", "PINNED", "EXPEDITION_ACTIVE", "EXPEDITION_SOURCE",
+                            "STALE_SOURCE_MIXED"})
+
+
 def _no_twin(plan: PlacePlan) -> PlacePlan:
-    """An edit changes a slot's own save: it makes no second copy of its playthrough, so the
-    question a placement asks when another slot holds that playthrough is not asked."""
+    """The plan of an edit without what only a placement says (:data:`_NOT_FOR_EDITS`)."""
     return dataclasses.replace(
-        plan, warnings=tuple(w for w in plan.warnings if w.code != "TWIN_LIVE"),
-        confirmations=plan.confirmations - {"TWIN_LIVE"})
+        plan, warnings=tuple(w for w in plan.warnings if w.code not in _NOT_FOR_EDITS),
+        confirmations=plan.confirmations - _NOT_FOR_EDITS)
 
 
 def plan_edits(ctx: OpContext, edits: Sequence[tuple[LiveTarget, Iterable[Edit], str | None]],
@@ -135,7 +142,8 @@ def _gates(ctx: OpContext, targets: list[LiveTarget]) -> None:
     if len({t.platform for t in targets}) > 1:
         raise EditRefused("saves on Steam and Xbox are not changed together")
     if ctx.versions is None:
-        raise EditRefused("the vault has no version store yet (upgrade it first)")
+        raise EditRefused("the vault has not been upgraded yet: open it once in NMS Save "
+                          "Vault and upgrade it (Tools > Vault upgrade) first")
     for target in targets:
         resolve_target(ctx, target)
     for gate in (vault_problem(ctx), game_warning(ctx),
@@ -162,7 +170,7 @@ def _stage(ctx: OpContext, target: LiveTarget, edits: Iterable[Edit], what: str,
         raise EditRefused(f"{rt.label}: the save the game loads cannot be read")
     if target.platform == "xbox":
         if meta_hook is not None:
-            raise EditRefused("an Xbox save's meta is not changed this way")
+            raise EditRefused("this change is made to Steam saves only")
         entry, new_vid = _stage_xbox(ctx, target, rt, now, loaded, edits, what, expected, alone)
     else:
         entry, new_vid = _stage_steam(ctx, target, rt, now, loaded, edits, what, expected, alone,
@@ -254,8 +262,8 @@ def _stage_steam(ctx: OpContext, target: LiveTarget, rt, now, loaded, edits: Ite
     # Only a meta keyed for this slot is known to be this save's: one keyed for another slot
     # was moved here by hand, perhaps from another save, and the game does not read it.
     if not meta.is_valid_for(blob, ordinal):
-        raise EditRefused(f"{rt.label}: the save's meta was written for another slot (files "
-                          "moved by hand?); it is not edited")
+        raise EditRefused(f"{rt.label}: its files were made for another slot (moved by "
+                          "hand?), so it is not changed")
     out, new_vid = _edited(ctx, target, loaded, "steam", data, meta.decrypt(blob, ordinal), edits)
     plain = out.meta if meta_hook is None else meta_hook(out.meta)
 

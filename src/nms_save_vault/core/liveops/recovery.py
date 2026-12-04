@@ -65,32 +65,35 @@ from .targets import account_label, resolve_account, resolve_target, slot_label
 log = logging.getLogger(__name__)
 
 Choice = Literal["forward", "back", "leave"]
+#: ``{what}`` is :func:`_subject`'s: "A move into" NMS Save Vault's own, "NMS Savecraft's
+#: change to" another app's (never "a move", GGF's G62 test).
 TEXTS = {
-    "not_started": "A move into {labels} was stopped before anything was written. Nothing changed.",
-    "complete": "A move into {labels} was interrupted after it was written. Finish it "
-                "(recommended) or put the slot back.",
-    "torn": "A move into {labels} was interrupted half-way. Finish it (recommended) or put "
-            "the slot back.",
-    "superseded": "A move into {labels} was interrupted, and the slot has changed since. The "
+    "not_started": "{what} {labels} was stopped before anything was written. Nothing changed.",
+    "complete": "{what} {labels} was interrupted after it was written. Finish it "
+                "(recommended): it writes the rest. Or put it back: the save as it was before.",
+    "torn": "{what} {labels} was interrupted half-way. Finish it (recommended): it writes the "
+            "rest. Or put it back: the save as it was before.",
+    "superseded": "{what} {labels} was interrupted, and the slot has changed since. The "
                   "save it replaced is in the vault.",
-    "failed": "A move into {labels} failed and could not be put back automatically. Put it "
-              "back (recommended).",
-    "other_machine": "A move into {labels} was started on another computer. Finish it there.",
-    "vault_missing": "A move into {labels} was interrupted and its records are on the vault "
+    "failed": "{what} {labels} failed and could not be put back automatically. Put it back "
+              "(recommended): the save as it was before. Or leave it: the slot stays as it is "
+              "now, and the save from before stays in the vault.",
+    "other_machine": "{what} {labels} was started on another computer. Finish it there.",
+    "vault_missing": "{what} {labels} was interrupted and its records are on the vault "
                      "drive. Connect it before playing.",
     "vault_elsewhere": "A change to {labels} was interrupted while another vault was in use "
                        "(the one in use then); its records are in that vault. Open that vault "
                        "(in NMS Save Vault, or use it again) to finish it or put it back before "
                        "playing.",
-    "unusable": "A move into {labels} was interrupted and cannot be finished or put back "
+    "unusable": "{what} {labels} was interrupted and cannot be finished or put back "
                 "now: {problem}.",
 }
 GAME_TEXT = "Close No Man's Sky to finish."
-LEAVE_TEXT = ("Leave it to go on: the slot stays as it is now, and the save the move replaced "
-              "is in the vault.")
+LEAVE_TEXT = ("Leave it to go on: the slot stays as it is now, and the save it replaced is in "
+              "the vault.")
 WAIT_TEXT = "Once that save folder can be written again, it can be finished or put back."
-TOO_NEW = ("a newer version of NMS Save Vault or NMS Savecraft changed this vault; update this "
-           "app")
+TOO_NEW = ("a newer NMS Save Vault or NMS Savecraft changed this vault in a way this app cannot "
+           "write yet; an update of this app can")
 
 
 @dataclass
@@ -145,6 +148,18 @@ def take_settled(ctx: OpContext) -> list[str]:
 
 #: How an app sharing the vault is named to the owner, by its id.
 _APP_NAMES = {"nms-savecraft": "NMS Savecraft"}
+
+
+def _subject(rec: opjournal.OpRecord | None) -> str:
+    """How an interrupted op's sentence starts, before its slots: "A move into" for NMS Save
+    Vault's own, "NMS Savecraft's change to" for another app's, "A change to" when unknown."""
+    from ..appinfo import app_of, change_by
+
+    if rec is None:
+        return "A change to"
+    first = rec.events[0] if rec.events else {}
+    words = change_by(app_of(first.get("app")))
+    return "A move into" if words == "the move" else f"{words} to"
 
 
 def _what(rec: opjournal.OpRecord) -> str:
@@ -362,7 +377,7 @@ def _resolve(ctx: OpContext, op_id: str, choice: Choice,
              confirmed: frozenset[str] = frozenset()) -> OpOutcome:
     rec = opjournal.read_ops(ctx).get(op_id)
     if rec is None or not rec.open or rec.machine != ctx.machine_id:
-        return refused(op_id, "NOT_OPEN", "That move is not waiting to be recovered here.")
+        return refused(op_id, "NOT_OPEN", "That change is not waiting to be finished here.")
     if too_new(ctx):
         return refused(op_id, "VAULT_TOO_NEW", warning("VAULT_TOO_NEW").text)
     probe = ctx.game_probe()
@@ -407,7 +422,8 @@ def _resolve(ctx: OpContext, op_id: str, choice: Choice,
     # game played it): it is never rolled back over, and nothing in it is deleted. Only
     # "leave" is offered; it keeps what the slot holds in the vault.
     if op.state == "other":
-        return refused(op_id, "SLOT_CHANGED", TEXTS["superseded"].format(labels=_labels(rec)))
+        return refused(op_id, "SLOT_CHANGED", TEXTS["superseded"].format(what=_subject(rec),
+                                                                          labels=_labels(rec)))
     if choice == "forward" and rec.status == "failed":
         return refused(op_id, "NOT_OFFERED", "That move can only be put back or left.")
     if choice == "forward":
@@ -950,7 +966,8 @@ def _can_forward(ctx: OpContext, op: _Open) -> bool:
 
 def _unusable(rec: opjournal.OpRecord, problem: str, choices: tuple[str, ...],
               then: str = "") -> RecoveryItem:
-    text = " ".join(filter(None, (TEXTS["unusable"].format(labels=_labels(rec), problem=problem),
+    text = " ".join(filter(None, (TEXTS["unusable"].format(what=_subject(rec),
+                                                            labels=_labels(rec), problem=problem),
                                   then)))
     return RecoveryItem(rec.op_id, rec.kind, tuple(_target_labels(rec)), "unusable",
                         "leave" if choices else "none", choices, text, _local(rec.started))
@@ -959,7 +976,8 @@ def _unusable(rec: opjournal.OpRecord, problem: str, choices: tuple[str, ...],
 def _item(rec: opjournal.OpRecord, state: str, recommended: str,
           choices: tuple[str, ...]) -> RecoveryItem:
     return RecoveryItem(rec.op_id, rec.kind, tuple(_target_labels(rec)), state,  # type: ignore[arg-type]
-                        recommended, choices, TEXTS[state].format(labels=_labels(rec)),  # type: ignore[arg-type]
+                        recommended, choices,
+                        TEXTS[state].format(what=_subject(rec), labels=_labels(rec)),  # type: ignore[arg-type]
                         _local(rec.started))
 
 
@@ -987,7 +1005,7 @@ def _missing_vaults(ctx: OpContext) -> list[RecoveryItem]:
                 continue                # settled there; that vault drops its own marker
             text = TEXTS["vault_elsewhere"].format(labels=labels)
         else:
-            text = TEXTS["vault_missing"].format(labels=labels)
+            text = TEXTS["vault_missing"].format(what=_subject(None), labels=labels)
         out.append(RecoveryItem(marker.op_id, "", marker.labels, "vault_missing", "none", (),
                                 text, _local(marker.utc)))
     return out

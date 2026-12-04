@@ -570,8 +570,9 @@ def _write_xbox(ctx: OpContext, plan: AccountPlan, confirmed: frozenset[str]) ->
         xplan = msstore.prepare_pair(acct.folder, [msstore.XboxRecordWrite(
             "AccountData", new_data, new_meta, ctx.clock())], account=True)
     except msstore.XgsMismatch:
-        return refused(None, "XGS_MISMATCH", "The game's second copy of the account data "
-                       "differs from it. Start and quit the game once, then try again.")
+        return refused(None, "XGS_MISMATCH", "The Xbox app's sync copy of the account data "
+                       "does not match it. Start the game, let it sync, quit it, then try "
+                       "again. Nothing was changed.")
     except (ValueError, KeyError, IndexError, struct.error, OSError, savepatch.PatchRefused,
             savejson.SaveDecodeError) as exc:
         return refused(None, "ACCOUNT_DATA_UNREADABLE", f"The account data cannot be changed "

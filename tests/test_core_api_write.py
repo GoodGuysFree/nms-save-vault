@@ -651,7 +651,7 @@ def _newer_core_changed(vault_root, part):
 def test_a_vault_a_newer_core_changed_is_not_edited(world, part):
     _newer_core_changed(world.vault_root, part)
     live_before, entries = tree_hash(world.live), _entries(world)
-    with pytest.raises(api.EditRefused, match="newer version"):
+    with pytest.raises(api.EditRefused, match="newer NMS Save Vault"):
         _session(world).plan_edit(_slot(world), UNITS, what="x")
     assert tree_hash(world.live) == live_before and _entries(world) == entries
 
@@ -732,7 +732,7 @@ def test_a_full_restore_repairs_no_xbox_index_in_a_vault_a_newer_core_changed(
     index = live / "containers.index"
     index.write_bytes(index.read_bytes()[:-30])            # damaged: a restore would repair it
     live_before = tree_hash(live)
-    with pytest.raises(ops.OperationError, match="newer version"):
+    with pytest.raises(ops.OperationError, match="newer NMS Save Vault"):
         ops.restore_full(vault, backup, live, allow_game_running=True)
     assert tree_hash(live) == live_before and not (vault.root / "damaged-index").exists()
 
@@ -754,7 +754,7 @@ def test_an_interrupted_edit_is_not_resolved_in_a_vault_a_newer_core_changed(
     session.refresh()
     torn = tree_hash(world.live)
     (item,) = session.interrupted()
-    assert (item.recommended, item.choices) == ("none", ()) and "newer version" in item.text
+    assert (item.recommended, item.choices) == ("none", ()) and "newer NMS Save Vault" in item.text
     ctx = session._now()
     ops_file = opjournal.ops_path(ctx)
     before = ops_file.read_bytes()

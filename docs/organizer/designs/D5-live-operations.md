@@ -433,13 +433,13 @@ unless the caller echoes it; `block` means `execute` refuses.
 | `NOT_IN_VAULT` | info | candidate | a present member is not durable | "Not in the vault yet - it will be copied there first." |
 | `EMPTY_SLOT` | info | candidate | state empty | "Emptied outside the app - checked after the next launch." |
 | `PLAY_TIME_AHEAD` | confirm | candidate (restore_older) | occupant play time > source play time | "Steam slot 7 has 3h12m more play than this version. That newer save stays in the vault." |
-| `PINNED` | warn | candidate | occupant pid pinned | "You pinned this save." |
-| `MIXED_SLOT` | warn | candidate | state mixed | "This slot holds two different saves. Both will be kept in the vault." |
-| `PARTIAL_SLOT` | warn | candidate | state partial | "Part of this slot is missing. What is there will be kept in the vault." |
-| `UNREADABLE_MEMBER` | warn | candidate | state unreadable | "One file in this slot cannot be read. It will be kept in the vault as it is." |
-| `PENDING_UPLOAD` | info | candidate | Xbox record Modified/Created | "This slot has changes Xbox has not uploaded yet." |
-| `EXPEDITION_ACTIVE` | warn | candidate | occupant meta GameMode == 6 | "Expedition in progress. If the season ends while it is in the vault, it becomes a normal save when you put it back." |
-| `EXPEDITION_SOURCE` | warn | plan | source GameMode == 6 | "Expedition save. If its season has ended, the game turns it into a normal save when you load it." |
+| `PINNED` | warn | candidate | occupant pid pinned | "{slot} holds '{name}', which you pinned. It stays in the vault." (not on an edit) |
+| `MIXED_SLOT` | warn | candidate | state mixed | "{slot} holds two different saves: its auto-save and its restore point are different playthroughs. Both are copied into the vault first." |
+| `PARTIAL_SLOT` | warn | candidate | state partial | "Part of {slot} is missing. What is there is copied into the vault first." |
+| `UNREADABLE_MEMBER` | warn | candidate | state unreadable | "One file in {slot} cannot be read. It is copied into the vault first, as it is." |
+| `PENDING_UPLOAD` | info | candidate | Xbox record Modified/Created | "{cloud} has not uploaded the latest save in {slot} yet." ({cloud}: Xbox, or Steam Cloud by remotecache.vdf) |
+| `EXPEDITION_ACTIVE` | warn | candidate | occupant meta GameMode == 6 | "Expedition in progress. If the season ends while it is in the vault, it becomes a normal save when you put it back." (not on an edit: the save stays in its slot) |
+| `EXPEDITION_SOURCE` | warn | plan | source GameMode == 6 | "Expedition save. If its season has ended, the game turns it into a normal save when you load it." (not on an edit: the save stays in its slot) |
 | `TWIN_LIVE` | confirm | candidate | source pid live in another slot of this account and this slot is not that one | "This save is already in Steam slot 4. A second copy makes two separate branches." |
 | `LIVE_ELSEWHERE` | info | plan | source pid live on another account/platform; `data["cross_platform"]` = D1 `Line.cross_platform` | "This save is also in Xbox slot 4." |
 | `ALREADY_LIVE` | block | candidate | kind noop | "This version is already in Steam slot 7." |
@@ -448,7 +448,7 @@ unless the caller echoes it; `block` means `execute` refuses.
 | `XGS_READ_ONLY` | block | account | Xbox folder without `containers.index` | "This Xbox folder can only be read." |
 | `GAME_RUNNING` | block | plan | `game_probe() is True` | "No Man's Sky is running. Close it first." |
 | `GAME_STATE_UNKNOWN` | confirm | plan | `game_probe() is None` | "Could not check whether No Man's Sky is running. Make sure it is closed." |
-| `CROSS_SAVE_ON` | warn | plan | accountdata CrossSaves true (if known) | "Hello Games cross-save is on: the game may ask which copy to keep." |
+| `CROSS_SAVE_ON` | warn | plan | accountdata CrossSaves true (if known) | "Hello Games cross-save is on. If the game asks which save to keep, choose the one on this PC: it has this change." |
 | `STEAM_CLOUD_OTHER_DEVICE` | info | plan | cloud mode steam-cloud | "If Steam asks at the next launch, choose the copy on this PC." |
 | `GOG_CLOUD_OTHER_DEVICE` | info | plan | cloud mode gog | "If GOG Galaxy asks at the next launch, keep the copy on this PC." |
 | `GAME_NEWER` | block | plan | the source's meta format is newer than the app knows (owner 2026-12-04: before, any newer BaseVersion, in the source or the slot) | "This save was written by a newer game version than this app knows. Update the app before moving it." |
@@ -458,12 +458,12 @@ unless the caller echoes it; `block` means `execute` refuses.
 | `XBOX_SYNC_BUSY` | block (soft) | plan | `containers.index` mtime < 60 s ago | "Xbox is still syncing. Try again in a minute." |
 | `XBOX_QUOTA` | warn / block | plan | wgs total after the op > 200 MB / > 256 MB | "Xbox cloud space would be nearly full / over the 256 MB limit." |
 | `VAULT_UPGRADE_NEEDED` | block | plan | `core.store.vault_mode(vault_root) != "store"` (D3 upgrade not done, running or failed) | "Upgrade the vault first: Tools > Vault upgrade... Nothing was changed." |
-| `VAULT_UNAVAILABLE` | block | plan | vault root missing or not writable; D3 `StoreUnavailable` | "The vault is not reachable. Nothing was changed." |
+| `VAULT_UNAVAILABLE` | block | plan | vault root missing or not writable; D3 `StoreUnavailable` | one text per reason (`planner.VAULT_WHY`: not reachable, cannot be opened, upgraded by a newer app, read-only drive, no file locking, opened read-only), never "damaged" as a guess |
 | `VAULT_TOO_NEW` | block | plan, execute, recovery | a newer core changed the vault: store `FORMAT` `write_compat` above this core's, an organizer schema above its own, or `ops.jsonl` lines of a newer journal version, read from the files at every check; recovery then offers no choice, verification records nothing, and the full restore repairs no index. Each file keeps its own version: where it allows this core (the organizer journal under its schema), the core still appends | "A newer version of NMS Save Vault or NMS Savecraft changed this vault. Update this app to change anything in it. Nothing was changed." |
 | `VAULT_SPACE` | block | plan | vault free space < (`StoreLocator.space_needed_for_preserve` + `VersionStore.space_needed` of the snapshot) x 1.5 + 64 MB, or live drive free space < 2 x write bytes; D3 `InsufficientSpace` | "Not enough free disk space." |
 | `SOURCE_UNREADABLE` | block | plan | locator cannot open/verify the source | "That version cannot be read from the vault." |
-| `RECOVERY_PENDING` | block | plan | an open op on any target account (2.10) | "An earlier move was interrupted. Resolve it first." |
-| `STALE_SOURCE_MIXED` | warn | plan | source pair's members have different pids | "The saved slot held two different saves; only the chosen one is used." |
+| `RECOVERY_PENDING` | block | plan | an open op on any target account (2.10) | "An earlier change to your saves was interrupted. Finish it or put it back first." |
+| `STALE_SOURCE_MIXED` | warn | plan | source pair's members have different pids | "This version comes from a slot that held two different saves; only this one is written." (not on an edit) |
 
 Codes used only by one flow are defined with it: Swap `SWAP_EMPTY_SIDE` (2.4); empty slots
 `EMPTY_SLOT_MAY_REFILL` (2.4.2); undo `PLAYED_SINCE`, `ALREADY_UNDONE`, `UNDO_STALE`,

@@ -70,12 +70,14 @@ TEXTS = {
     "EMPTY_SLOT": ("info", "Emptied outside the app - checked after the next launch."),
     "PLAY_TIME_AHEAD": ("confirm", "{slot} has {ahead} more play than this version. "
                         "That newer save stays in the vault."),
-    "PINNED": ("warn", "You pinned this save."),
-    "MIXED_SLOT": ("warn", "This slot holds two different saves. Both will be kept in the vault."),
-    "PARTIAL_SLOT": ("warn", "Part of this slot is missing. What is there will be kept in the vault."),
-    "UNREADABLE_MEMBER": ("warn", "One file in this slot cannot be read. "
-                          "It will be kept in the vault as it is."),
-    "PENDING_UPLOAD": ("info", "This slot has changes Xbox has not uploaded yet."),
+    "PINNED": ("warn", "{slot} holds '{name}', which you pinned. It stays in the vault."),
+    "MIXED_SLOT": ("warn", "{slot} holds two different saves: its auto-save and its restore "
+                   "point are different playthroughs. Both are copied into the vault first."),
+    "PARTIAL_SLOT": ("warn", "Part of {slot} is missing. What is there is copied into the vault "
+                     "first."),
+    "UNREADABLE_MEMBER": ("warn", "One file in {slot} cannot be read. It is copied into the "
+                          "vault first, as it is."),
+    "PENDING_UPLOAD": ("info", "{cloud} has not uploaded the latest save in {slot} yet."),
     "EXPEDITION_ACTIVE": ("warn", "Expedition in progress. If the season ends while it is in "
                           "the vault, it becomes a normal save when you put it back."),
     "EXPEDITION_SOURCE": ("warn", "Expedition save. If its season has ended, the game turns it "
@@ -102,8 +104,8 @@ TEXTS = {
     "GAME_RUNNING": ("block", "No Man's Sky is running. Close it first."),
     "GAME_STATE_UNKNOWN": ("confirm", "Could not check whether No Man's Sky is running. "
                            "Make sure it is closed."),
-    "CROSS_SAVE_ON": ("warn", "Hello Games cross-save is on: the game may ask which copy to "
-                      "keep."),
+    "CROSS_SAVE_ON": ("warn", "Hello Games cross-save is on. If the game asks which save to "
+                      "keep, choose the one on this PC: it has this change."),
     "STEAM_CLOUD_OTHER_DEVICE": ("info", "If Steam asks at the next launch, choose the copy on "
                                  "this PC."),
     "GOG_CLOUD_OTHER_DEVICE": ("info", "If GOG Galaxy asks at the next launch, keep the copy on "
@@ -113,27 +115,28 @@ TEXTS = {
     "XBOX_QUOTA": ("block", "Xbox cloud space would be over the 256 MB limit."),
     "VAULT_UPGRADE_NEEDED": ("block", "Upgrade the vault first: Tools > Vault upgrade... "
                              "Nothing was changed."),
-    "VAULT_UNAVAILABLE": ("block", "The vault is not reachable, or its store cannot be opened "
-                          "(made by a newer NMS Save Vault, or damaged). Nothing was changed."),
-    "VAULT_TOO_NEW": ("block", "A newer version of NMS Save Vault or NMS Savecraft changed this "
-                      "vault. Update this app to change anything in it. Nothing was changed."),
+    "VAULT_UNAVAILABLE": ("block", "The vault cannot be used now. Nothing was changed."),
+    "VAULT_TOO_NEW": ("block", "A newer NMS Save Vault or NMS Savecraft changed this vault in a "
+                      "way this app cannot write yet. Your saves are only shown until an "
+                      "update of this app can write to it. Nothing was changed."),
     "VAULT_SPACE": ("block", "Not enough free disk space."),
     "SOURCE_UNREADABLE": ("block", "That version cannot be read from the vault."),
-    "RECOVERY_PENDING": ("block", "An earlier move was interrupted. Resolve it first."),
-    "RECOVERY_UNKNOWN": ("block", "Cannot tell whether an earlier move is waiting to be "
-                         "recovered. Nothing was changed."),
-    "STALE_SOURCE_MIXED": ("warn", "The saved slot held two different saves; only the chosen "
-                           "one is used."),
+    "RECOVERY_PENDING": ("block", "An earlier change to your saves was interrupted. Finish "
+                         "it or put it back first."),
+    "RECOVERY_UNKNOWN": ("block", "Cannot tell whether an earlier change to your saves is "
+                         "waiting to be finished. Nothing was changed."),
+    "STALE_SOURCE_MIXED": ("warn", "This version comes from a slot that held two different "
+                           "saves; only this one is written."),
     "SWAP_EMPTY_SIDE": ("block", "{slot} is empty, and the app never empties a slot. Use Move "
                         "to live to put a save into it."),
-    "UNDO_UNAVAILABLE": ("block", "That move cannot be undone: it did not finish, or its record "
-                         "is incomplete."),
-    "UNDO_WOULD_EMPTY": ("block", "Undoing this would empty {slot}. The app never empties a "
-                         "slot; see the steps to do it yourself."),
+    "UNDO_UNAVAILABLE": ("block", "That change cannot be undone: it did not finish, or its "
+                         "record is incomplete."),
+    "UNDO_WOULD_EMPTY": ("block", "Undoing this would empty {slot}, and the app never empties a "
+                         "slot. To remove that save, delete it in the game's load screen."),
     "ALREADY_UNDONE": ("block", "{slot} already holds '{name}' again."),
-    "UNDO_STALE": ("block", "{slot} has changed since (it now holds '{name}'). Use Move to "
-                   "live to put '{was}' where you want it."),
-    "PLAYED_SINCE": ("confirm", "You played {played} in {slot} since the move. That progress "
+    "UNDO_STALE": ("block", "{slot} has changed since (it now holds '{name}'), so it is not "
+                   "undone. '{was}' is still in the vault, from where it can be put back."),
+    "PLAYED_SINCE": ("confirm", "You played {played} in {slot} since {change}. That progress "
                      "stays in the vault as the newest version of '{name}'."),
     "NOTHING_TO_KEEP": ("block", "{slot} is empty: there is nothing to keep."),
     "EMPTY_SLOT_MAY_REFILL": ("info", "{refill}"),
@@ -179,10 +182,43 @@ TEXTS = {
 }
 
 
+#: What a placeholder reads as when its caller gave no value.
+_UNNAMED = {"slot": "this slot", "name": "the save", "was": "the earlier save",
+            "cloud": "The cloud", "change": "the change", "game": "that game",
+            "twin": "another slot", "where": "another slot", "played": "some time",
+            "ahead": "more"}
+
+
+class _Filled(dict):
+    def __missing__(self, key: str) -> str:
+        return _UNNAMED.get(key, "")
+
+
 def warning(code: str, **data: object) -> Warning:
     severity, template = TEXTS[code]
-    text = template.format(**{k: v for k, v in data.items() if isinstance(v, str)})
+    text = template.format_map(_Filled({k: v for k, v in data.items() if isinstance(v, str)}))
     return Warning(code, severity, str(aliases.redact(text)), dict(data))  # type: ignore[arg-type]
+
+
+#: VAULT_UNAVAILABLE, one text for each reason the vault cannot be written (the code is one).
+VAULT_WHY = {
+    "unreachable": "The vault cannot be reached: is its drive connected? Nothing was changed.",
+    "unopened": "This app cannot open the vault: a newer NMS Save Vault may have changed it "
+                "(NMS Save Vault's Check vault says more). Nothing was changed.",
+    "too-new": "A newer NMS Save Vault upgraded this vault, so this app only reads it until an "
+               "update of this app can write to it. Nothing was changed.",
+    "medium": "The vault's folder cannot be written (a read-only drive or folder). Nothing was "
+              "changed.",
+    "no-lock": "The vault's drive does not support file locking, so the app only reads it "
+               "there. Nothing was changed.",
+    "asked": "The vault is open for reading only here. Nothing was changed.",
+}
+
+
+def vault_unavailable(why: str) -> Warning:
+    """VAULT_UNAVAILABLE saying why (a :data:`VAULT_WHY` key), not guessing between them."""
+    return Warning("VAULT_UNAVAILABLE", "block", VAULT_WHY.get(why, TEXTS["VAULT_UNAVAILABLE"][1]),
+                   {"why": why})
 
 
 def duration(seconds: int) -> str:
@@ -403,13 +439,14 @@ def _slot_warnings(ctx: OpContext, src: LoadedSource, now: AccountNow, slot: Slo
         out.append(warning("PLAY_TIME_AHEAD", slot=label, ahead=duration(ahead), seconds=ahead))
     line = _line(ctx, head.pid) if head else None
     if line is not None and line.pinned:
-        out.append(warning("PINNED"))
+        out.append(warning("PINNED", slot=label, name=head.meta.name or "<unnamed>"))
     state_code = {"mixed": "MIXED_SLOT", "partial": "PARTIAL_SLOT",
                   "unreadable": "UNREADABLE_MEMBER"}.get(slot.state)
     if state_code:
-        out.append(warning(state_code))
-    if any(m.sync_state in SYNC_PENDING for m in slot.present) or _steam_pending(ctx, now, slot):
-        out.append(warning("PENDING_UPLOAD"))
+        out.append(warning(state_code, slot=label))
+    pending = _pending_upload(ctx, now, slot, label)
+    if pending is not None:
+        out.append(pending)
     if head is not None and head.meta.game_mode == EXPEDITION_MODE:
         out.append(warning("EXPEDITION_ACTIVE"))
     twins = [s for s in now.slots.values() if s.target != slot.target and s.head is not None
@@ -423,6 +460,16 @@ def _slot_warnings(ctx: OpContext, src: LoadedSource, now: AccountNow, slot: Slo
 def _cross_save(now: AccountNow) -> bool | None:
     """The account's CrossSaves flag (D5 2.3.3); None when unknown."""
     return crosssave.cross_save_on(now.account.folder, now.account.account.platform)
+
+
+def _pending_upload(ctx: OpContext, now: AccountNow, slot: SlotNow,
+                    label: str) -> Warning | None:
+    """PENDING_UPLOAD naming the cloud that has not uploaded the slot yet and the slot."""
+    if any(m.sync_state in SYNC_PENDING for m in slot.present):
+        return warning("PENDING_UPLOAD", slot=label, cloud="Xbox")
+    if _steam_pending(ctx, now, slot):
+        return warning("PENDING_UPLOAD", slot=label, cloud="Steam Cloud")
+    return None
 
 
 def _steam_pending(ctx: OpContext, now: AccountNow, slot: SlotNow) -> bool:
@@ -491,16 +538,16 @@ def vault_problem(ctx: OpContext) -> Warning | None:
     """D5's gate: live operations need the vault reachable and in store mode (D3)."""
     root = Path(ctx.vault.root)
     if not root.is_dir():
-        return warning("VAULT_UNAVAILABLE")
+        return vault_unavailable("unreachable")
     mode = vault_mode(root)
     if mode == "store" and ctx.versions is None:
-        return warning("VAULT_UNAVAILABLE")     # a store the app cannot open (too new, damaged)
+        return vault_unavailable("unopened")    # a store the app cannot open (too new, damaged)
     if mode != "store":
         return warning("VAULT_UPGRADE_NEEDED")
     if too_new(ctx):
         return warning("VAULT_TOO_NEW")
     if getattr(ctx.versions, "read_only", False):
-        return warning("VAULT_UNAVAILABLE")
+        return vault_unavailable(getattr(ctx.versions, "read_only_reason", None) or "asked")
     return None
 
 
@@ -615,9 +662,10 @@ def plan_promote(ctx: OpContext, target: LiveTarget, position: Position) -> Plac
     warnings = [w for w in _plan_warnings(ctx, src, target.ref, now)
                 if w.code not in ("OTHER_ACCOUNT", "LIVE_ELSEWHERE")]
     if slot.state == "mixed":
-        warnings.append(warning("MIXED_SLOT"))
-    if any(m.sync_state in SYNC_PENDING for m in slot.present) or _steam_pending(ctx, now, slot):
-        warnings.append(warning("PENDING_UPLOAD"))
+        warnings.append(warning("MIXED_SLOT", slot=rt.label))
+    pending = _pending_upload(ctx, now, slot, rt.label)
+    if pending is not None:
+        warnings.append(pending)
     return _plan(ctx, "promote", [(rt, now, slot, src, source)], warnings,
                  f"Make the {'auto-save' if position == 'A' else 'restore point'} load in "
                  f"{rt.label}", source=_summary(src))
@@ -648,10 +696,10 @@ def plan_swap(ctx: OpContext, first: LiveTarget, second: LiveTarget) -> PlacePla
                      if w.code not in ("LIVE_ELSEWHERE", "OTHER_ACCOUNT")]
     if not _same_account(first.ref, second.ref):
         warnings.append(warning("OTHER_ACCOUNT"))
-    for slot in slots:
+    for rt, slot in zip(rts, slots):
         code = {"mixed": "MIXED_SLOT", "partial": "PARTIAL_SLOT"}.get(slot.state)
         if code:
-            warnings.append(warning(code))
+            warnings.append(warning(code, slot=rt.label))
     parts = [(rts[0], nows[0], slots[0], srcs[1], sources[1]),
              (rts[1], nows[1], slots[1], srcs[0], sources[0])]
     return _plan(ctx, "swap", parts, warnings, f"Swap {rts[0].label} and {rts[1].label}",
@@ -674,7 +722,7 @@ def plan_keep(ctx: OpContext, target: LiveTarget) -> PlacePlan:
                 * SPACE_FACTOR + SPACE_MARGIN:
             blocked.append(warning("VAULT_SPACE"))
     except OSError:
-        blocked.append(warning("VAULT_UNAVAILABLE"))
+        blocked.append(vault_unavailable("unreachable"))
     evictions = tuple(_eviction(ctx, m) for m in slot.present)
     head = slot.head.meta.name if slot.head else ""
     return PlacePlan(
@@ -793,7 +841,7 @@ def _space_problem(ctx: OpContext, parts, estimate: Estimate) -> Warning | None:
         vault_free = shutil.disk_usage(ctx.vault.root).free
         live_free = min(shutil.disk_usage(p[0].folder).free for p in parts)
     except OSError:
-        return warning("VAULT_UNAVAILABLE")
+        return vault_unavailable("unreachable")
     need = (estimate.preserve_bytes + estimate.snapshot_bytes) * SPACE_FACTOR + SPACE_MARGIN
     if vault_free < need or live_free < 2 * estimate.write_bytes:
         return warning("VAULT_SPACE", needed=int(need))
@@ -867,7 +915,8 @@ def _where(ctx: OpContext, target: LiveTarget) -> str:
 
 
 #: Notices that name their slot: one for each slot of a write over several, not one in all.
-_PER_SLOT = frozenset({"PLAYED_SINCE"})
+_PER_SLOT = frozenset({"PLAYED_SINCE", "PINNED", "MIXED_SLOT", "PARTIAL_SLOT",
+                       "UNREADABLE_MEMBER", "PENDING_UPLOAD"})
 
 
 def _unique(warnings: Iterable[Warning]) -> list[Warning]:
