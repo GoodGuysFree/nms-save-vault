@@ -15,6 +15,12 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
   read-only), never "damaged" as a guess; and an edit no longer asks about pins or expeditions,
   as the save never leaves its slot. The codes apps key on are unchanged. First released as
   core 0.6.8.1.
+- A squadron pilot stays the same pilot when its traits change.
+  A pilot is now known by its NPC and its ship, as the game tells them apart; its traits and
+  class are details of it. So when NMS Savecraft changes a pilot's traits or class, the vault
+  shows the same pilot changed, not one removed and another added, and it stays linked across
+  saves. Apps that keep the core's asset keys read every save again once (`INDEX_VERSION` 3).
+  First released as core 0.6.8.2.
 
 ## 0.6.8 - 2026-12-04
 
