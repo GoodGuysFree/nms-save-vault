@@ -370,10 +370,18 @@ check itself is plain `urllib` that works everywhere.
 
 ## Maintenance after a game update
 
-The app is tested against one save format (`core/gameversion.py`: the newest meta format and
-BaseVersion per platform, and the container kinds it decodes). A save written by a newer game
-stays readable, but no live write may read from it or replace it until the app is updated
-(`GAME_NEWER`). After each game update:
+The app is tested against the saves of 7.00 (BaseVersion 4222) up to the newest game it knows
+(`core/gameversion.py`: the newest meta format and BaseVersion per platform, and the container
+kinds it decodes). **Owner decision (2026-12-04):** every write changes only a small part of a
+save and copies the rest as it is (a move or a restore copies the save data byte for byte; an
+edit changes only its own places in the text), so a save outside those versions is written
+with a warning, not refused: `UNTESTED_OLDER` before 7.00, `UNTESTED_NEWER` past the newest
+known. Two refusals stay. A meta format newer than the app knows is refused (`GAME_NEWER`),
+as the app rewrites parts of the meta (the save time, the sizes). A save going into another
+game than the one that wrote it is refused when it is newer than the version the app knows that
+game has (`GAME_TOO_OLD`): that game may be too old to load it. The game that wrote a save is
+the folder it was captured from (`gameversion.guard_for`; an edit's own vault copy names the
+edited slot's). After each game update:
 
 1. Run `nmsvault-cli selftest` (read-only, counts only). Exit 0 means every live save and vault
    version still decodes, no unknown top-level key appeared and no extractor failed; exit 1
@@ -396,19 +404,22 @@ waiting for an Xbox save from the new game. Otherwise it waits for one. Xbox 7.1
 Steam 7.15.1 build (`same_release` false), so its guard stayed at 4234 until the owner's Xbox save
 of 2026-11-26 showed BaseVersion 4235 and meta format 2004, and decoded: the guard is now 4235.
 Steam 7.16 (build 27085133, 2026-12-02) writes BaseVersion 4236, so the Steam guard is 4236. The
-Xbox app (7.15.0) is not that build, and its guard stays at 4235 until it updates.
+Xbox app (7.15.0) was not that build, and its guard stayed at 4235 until it updated: the Xbox
+app 7.16.0.0 (2026-12-03) writes BaseVersion 4236 and meta format 2004 (the owner's Xbox saves
+from it decode), so the Xbox guard is 4236.
 
 GOG writes the Steam format into its `DefaultUser` folder, so its saves are platform `"steam"`
 everywhere. Only the game it runs can lag Steam's, so that folder has a guard of its own,
-`KNOWN["gog"]` (`gameversion.guard_for`). A save newer than it is not placed, swapped, restored
-or edited there (`GAME_NEWER`, the same code and text). The same rule applies as for Xbox
+`KNOWN["gog"]` (`gameversion.guard_for`). A save from another game (Steam's) newer than it is
+not placed, swapped or restored there (`GAME_TOO_OLD`); a save GOG's own game wrote is written
+with the warning only. The same rule applies as for Xbox
 (2026-11-26): while `INSTALLED.json`'s `gog_same_release` is true, the GOG guard is raised with
 the Steam guard. Otherwise it waits for a GOG save from the new game. It is 4236: GOG updated to
 7.16 the same day as Steam (2026-12-02), and every file of its game is the Steam 7.16 build's.
 
-A save crosses platforms (Steam to Xbox, Xbox to Steam) only when both platforms' guards know
-its version. While one platform's app is still on the older game, a save from the newer game
-stays on its own platform: the older game would refuse to load it.
+A save crosses platforms (Steam to Xbox, Xbox to Steam) only when the target platform's guard
+knows its version (`GAME_TOO_OLD`). While one platform's app is still on the older game, a save
+from the newer game stays on its own platform: the older game would refuse to load it.
 
 `tools/check_upstream.py` is a development tool: the app never imports it and never calls the
 network for this.

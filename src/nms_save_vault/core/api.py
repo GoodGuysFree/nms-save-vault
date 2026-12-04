@@ -126,7 +126,8 @@ __all__ = [
     "MemberView", "SaveDirView", "SlotView", "platform_of", "scan_save_dir",
     # what is in a save
     "CtxInput", "DecodedSave", "SaveDecodeError", "SaveInput", "contexts_of", "decode_save",
-    "PrivacyError", "get", "items", "known_game_version", "playthrough_of", "read_member",
+    "PrivacyError", "game_version_status", "get", "items", "known_game_version",
+    "playthrough_of", "read_member",
     "owned", "owner_time", "player_name", "read_account", "rehomed",
     "UNLOCK_LISTS", "UnlockPlan",
     "Inventory", "Slot", "SpecialSlot", "inventories_of",
@@ -423,16 +424,36 @@ def _player_states(target: dict, context: str) -> list:
 
 
 def known_game_version(member: MemberView, *, platform: str) -> bool:
-    """The save's meta reads and its game version is one this core is tested with. Anything
-    else - a newer game, an unreadable or invalid meta - may be shown but never written.
-    ``platform`` is the folder's (:func:`platform_of`); another value raises ``ValueError``.
-    A save in GOG's folder is judged by the version GOG's game knows."""
+    """The save may be written: its meta reads and its meta format is one this core knows.
+    Since the owner's rule of 2026-12-04, a game version this core was not tested
+    with - older than 7.00 or newer than the newest it knows - may be written too, and every
+    write of it carries the warning ``UNTESTED_OLDER`` or ``UNTESTED_NEWER``
+    (:func:`game_version_status` says which). False - an unreadable or invalid meta, a newer
+    meta format: may be shown but never written. ``platform`` is the folder's
+    (:func:`platform_of`); another value raises ``ValueError``. A save in GOG's folder is
+    judged by the version GOG's game knows."""
     if platform not in PLATFORMS:
         raise ValueError(f"platform {platform!r} is not one of {PLATFORMS}")
     if not member.valid:
         return False
-    guard = gameversion.guard_for(platform, Path(member.data_path).parent.name)
-    return not gameversion.newer(guard, member.info.meta_format, member.info.base_version)
+    return game_version_status(platform, member.info.meta_format, member.info.base_version,
+                               account_key=Path(member.data_path).parent.name) != "unsupported"
+
+
+def game_version_status(platform: str, meta_format: int, base_version: int, *,
+                        account_key: str = "") -> str:
+    """What this core says of a save's game version, from its meta fields alone (a vault
+    version or an export, without a :class:`MemberView`): ``known`` (tested), ``older``
+    (before 7.00, BaseVersion 4222) or ``newer`` (newer than the newest version this core
+    knows) - each may be written, the last two with a warning - or ``unsupported`` (a newer
+    meta format: never written). ``platform`` is ``steam`` or ``xbox``; ``account_key`` the
+    folder's name, which makes GOG's folder (``DefaultUser``) judged by GOG's game. Going into
+    another game than the one that wrote it, a save newer than the version this core knows
+    that game has is refused by the plan (``GAME_TOO_OLD``)."""
+    if platform not in PLATFORMS:
+        raise ValueError(f"platform {platform!r} is not one of {PLATFORMS}")
+    return gameversion.status(gameversion.guard_for(platform, account_key), meta_format,
+                              base_version)
 
 
 def playthrough_of(member: MemberView) -> str | None:

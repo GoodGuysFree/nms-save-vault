@@ -109,7 +109,27 @@ def test_a_repair_never_leaves_a_blob_unlisted(tmp_path, make_wgs_account):
         assert _blob_dirs(live) <= held
 
 
-def test_a_save_from_a_newer_game_blocks_the_repair(tmp_path, make_wgs_account):
+def test_a_save_of_a_newer_meta_format_blocks_the_repair(tmp_path, make_wgs_account):
+    """A newer BaseVersion alone no longer does (owner 2026-12-04: the repair rewrites only
+    the index; the saves are left as they are); a meta format the app does not know does."""
+    import struct
+
+    live, vault, entry = _xbox_world(tmp_path, make_wgs_account)
+    _info, containers = msstore.parse_containers_index(live)
+    meta = next(c.meta_file for c in containers if c.meta_file is not None)
+    blob = bytearray(meta.read_bytes())
+    struct.pack_into("<I", blob, msstore.MS_OFF_META_FORMAT,
+                     gameversion.KNOWN["xbox"].meta_format + 1)
+    meta.write_bytes(bytes(blob))
+    index = live / "containers.index"
+    index.write_bytes(index.read_bytes()[:-30])
+    before = _tree(live)
+    with pytest.raises(ops.OperationError, match="newer game version"):
+        ops.restore_full(vault, entry, live, allow_game_running=True)
+    assert _tree(live) == before
+
+
+def test_a_save_of_a_newer_game_version_is_repaired_around(tmp_path, make_wgs_account):
     import struct
 
     live, vault, entry = _xbox_world(tmp_path, make_wgs_account)
@@ -120,10 +140,8 @@ def test_a_save_from_a_newer_game_blocks_the_repair(tmp_path, make_wgs_account):
     meta.write_bytes(bytes(blob))
     index = live / "containers.index"
     index.write_bytes(index.read_bytes()[:-30])
-    before = _tree(live)
-    with pytest.raises(ops.OperationError, match="newer game version"):
-        ops.restore_full(vault, entry, live, allow_game_running=True)
-    assert _tree(live) == before
+    result = ops.restore_full(vault, entry, live, allow_game_running=True)
+    assert any("save index was damaged" in w for w in result.warnings)
 
 
 def test_the_repair_check_is_read_only_and_names_the_problem(tmp_path, make_wgs_account):

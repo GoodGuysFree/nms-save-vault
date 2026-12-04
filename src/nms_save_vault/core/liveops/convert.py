@@ -59,8 +59,7 @@ def steam_to_xbox(plain: bytes, data: bytes, ts: int) -> bytes:
     fmt = _steam_format(plain)
     total = chunk_total(data)
     info = meta.parse(plain, 0)
-    _refuse_newer("steam", info.meta_format, info.base_version)
-    _refuse_newer("xbox", info.meta_format, info.base_version)      # its game there may not load it
+    _refuse_too_new("xbox", info.base_version)          # its game there may not load it
     if info.size_decompressed != total:
         raise ConvertUnsupported("size_mismatch", "the Steam meta's size does not match its data")
     if any(plain[_OFF_HASH_AREA:_HASH_AREA_END]) or any(plain[_OFF_PROFILE_HASH:_OFF_PROFILE_HASH + 4]) \
@@ -99,8 +98,7 @@ def xbox_to_steam_plain(xmeta: bytes, data: bytes, ts: int) -> bytes:
     fmt = fields["meta_format"]
     if fmt != formats.META_FORMAT_4:
         raise ConvertUnsupported("meta_format", f"an Xbox meta of format {fmt}")
-    _refuse_newer("xbox", fmt, fields["base_version"])
-    _refuse_newer("steam", fmt, fields["base_version"])     # its game there may not load it
+    _refuse_too_new("steam", fields["base_version"])    # its game there may not load it
     total = chunk_total(data)
     out = bytearray(STEAM_LEN)
     struct.pack_into("<I", out, formats.OFF_HEADER, formats.META_HEADER)
@@ -147,9 +145,13 @@ def _steam_format(plain: bytes) -> int:
     return head
 
 
-def _refuse_newer(platform: str, meta_format: int, base_version: int) -> None:
-    if gameversion.newer(platform, meta_format, base_version):
-        raise ConvertUnsupported("GAME_NEWER", gameversion.GAME_NEWER_TEXT)
+def _refuse_too_new(platform: str, base_version: int) -> None:
+    """The save goes into ``platform``'s game: refused when it is newer than the version the
+    app knows that game has (the owner kept this refusal, 2026-12-04). The meta format is
+    checked before: only format 2004 converts."""
+    if gameversion.too_new_for(platform, base_version):
+        raise ConvertUnsupported("GAME_TOO_OLD", f"the save is newer than the version this app "
+                                 f"knows {gameversion.GAME_NAMES[platform]} has")
 
 
 def _copy(src: bytes, s_off: int, dst: bytearray, d_off: int, length: int) -> None:

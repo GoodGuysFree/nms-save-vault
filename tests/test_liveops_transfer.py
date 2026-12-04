@@ -197,7 +197,9 @@ def test_a_save_from_a_newer_game_is_refused(both):
     steam_save(both.steam_dir, 2, 0, "Second", 600, 0x0123456789ABCDEF, T0 + 10,
                base_version=newer)
     plan = plan_place(both.ctx, both.steam_source(2), XBOX.target(2))
-    assert "GAME_NEWER" in codes(plan.blocked)
+    assert "GAME_TOO_OLD" in codes(plan.blocked)
+    assert next(w for w in plan.blocked if w.code == "GAME_TOO_OLD").text.endswith(
+        "knows Xbox has, so the game there may not load it. Nothing was changed.")
     assert execute(both.ctx, plan, plan.confirmations).status == "refused"
 
 

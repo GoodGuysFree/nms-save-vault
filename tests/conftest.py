@@ -296,7 +296,7 @@ def xbox_meta(name: str = "", summary: str = "", *, play: int = 0, size: int = 0
     if length not in (280, 296, 360):
         raise ValueError(f"no Xbox meta is {length} bytes")
     b = bytearray(length)
-    struct.pack_into("<I", b, 0, 4220)                    # base version (below the app's known one)
+    struct.pack_into("<I", b, 0, 4235)                    # base version: 7.15, a tested one
     struct.pack_into("<H", b, 4, 1)                       # game mode
     struct.pack_into("<Q", b, 8, play)                    # total play time
     struct.pack_into("<I", b, 16, size)                   # decompressed size
@@ -379,7 +379,7 @@ def make_wgs_account():
 
 
 def steam_save(folder: Path, slot: int, member: int, name: str, play: int, ident: int, ts: int,
-               *, extra: str = "", data_ident: int | None = None, base_version: int = 0,
+               *, extra: str = "", data_ident: int | None = None, base_version: int = 4235,
                meta_format: int = formats.META_FORMAT_4, payload: bytes | None = None,
                difficulty: int = 2) -> None:
     """Write one Steam save pair (data + encrypted meta) into ``folder``. ``extra`` goes into

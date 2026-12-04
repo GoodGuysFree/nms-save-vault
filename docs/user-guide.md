@@ -254,9 +254,12 @@ Names are for display only: they do not change how saves are found or written.
 
 ## After a game update
 
-When No Man's Sky updates, the app may not know the new save version yet. It then refuses to
-move a save written by the newer game (marked `GAME_NEWER`), rather than guess, until a new
-release of the app supports it.
+When No Man's Sky updates, the app may not know the new save version yet. A save written by
+the newer game is marked **NEWER GAME VERSION**, and moving or changing it warns first: the app
+writes only what the change needs and copies the rest of the save as it is. It still refuses to
+put such a save into another game that may not have updated yet (a newer Steam save into GOG
+or Xbox), until a new release of the app knows that game has. A save from before No Man's Sky
+7.00 gets the same warning.
 
 To check that the app still understands all your saves, run `nmsvault-cli selftest`. It reads
 every live save and every version in the vault, writes nothing, and reports anything it could

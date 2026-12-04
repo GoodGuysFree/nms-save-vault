@@ -38,13 +38,13 @@ VALIDATED = {("steam", "xbox"): ValidationRecord(runs="T1", **_RUN_2026_10_18),
 #: ConvertUnsupported.reason -> the warning code the user sees (D5 3.5.1 G2, G3).
 _CODES = {"data_format": "SOURCE_OLD_FORMAT", "data_walk": "SOURCE_OLD_FORMAT",
           "meta_length": "UNSUPPORTED_META", "meta_format": "UNSUPPORTED_META",
-          "meta_header": "UNSUPPORTED_META", "GAME_NEWER": "GAME_NEWER"}
+          "meta_header": "UNSUPPORTED_META", "GAME_TOO_OLD": "GAME_TOO_OLD"}
 
 
 def validated(source_platform: str, target_platform: str, metas: Iterable[bytes] = ()) -> bool:
     """The direction has a passing record and, for every source meta plaintext given, the
     record's meta format and length for the source platform. BaseVersion is information only:
-    a newer game is refused by the GAME_NEWER guard."""
+    a save newer than the target's game is refused by the GAME_TOO_OLD guard."""
     record = VALIDATED.get((source_platform, target_platform))
     if record is None:
         return False

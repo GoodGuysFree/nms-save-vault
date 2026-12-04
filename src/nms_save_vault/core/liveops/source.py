@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import aliases, meta, msstore, playtime, savedir, slotmap
+from .. import aliases, gameversion, meta, msstore, playtime, savedir, slotmap
 from ..organizer.locator import Location, VersionUnavailable
 from ..organizer.model import (
     EntryRef,
@@ -45,6 +45,7 @@ class LoadedSource:
     game_mode: int
     capture_account: LiveRef | None                 # the live account it was captured from
     where_label: str                                # "vault: <entry label>" / "live: Steam slot 4"
+    game: str | None = None                         # gameversion.KNOWN key of the game that wrote it
 
     @property
     def platform(self) -> Platform:
@@ -71,6 +72,7 @@ def load_source(ctx: OpContext, source: PairSource) -> LoadedSource:
                             {"kind": "folder", "name": Path(folder).name, "slot": slot})
         platform = _platform_of(Path(folder))
         capture, where = None, "a folder"
+        game = gameversion.guard_for(platform, Path(folder).name)
     elif source.prefer is not None and source.prefer.kind == "live":
         ref = source.prefer.ref
         folder = _live_folder(ctx, ref)
@@ -81,9 +83,11 @@ def load_source(ctx: OpContext, source: PairSource) -> LoadedSource:
         capture = LiveRef(ref.platform, ref.account_key)
         where = "live: " + slot_label(ref.platform, source.prefer.slot,
                                         account_key=ref.account_key)
+        game = gameversion.guard_for(ref.platform, ref.account_key)
     else:
         read, platform = _read_located(ctx, source, wanted)
         capture, where = _capture_of(ctx, source.prefer, platform)
+        game = _game_of(ctx, source.prefer, capture)
     model_pids = _model_pids(ctx)
     members = {}
     for pos, (data, plain, origin, slot) in read.items():
@@ -101,7 +105,22 @@ def load_source(ctx: OpContext, source: PairSource) -> LoadedSource:
         raise SourceUnreadable(str(exc)) from exc
     name, mode = _name_mode(platform, loading.meta_plain)
     return LoadedSource(pair, {m.vid: read[p][0] for p, m in members.items()}, name,
-                        f.play_time, f.meta_ts, mode, capture, where)
+                        f.play_time, f.meta_ts, mode, capture, where, game)
+
+
+def _game_of(ctx: OpContext, prefer: Location | None, capture: LiveRef | None) -> str | None:
+    """The game that wrote a vault copy (a gameversion.KNOWN key): of the live account it was
+    captured from, else the store its entry names (an edit's extract: the edited slot's);
+    None when unknown (an import)."""
+    if capture is not None:
+        return gameversion.guard_for(capture.platform, capture.account_key)
+    if prefer is not None and isinstance(prefer.ref, StoreRef) and ctx.versions is not None:
+        try:
+            store = ctx.versions.entry(prefer.ref.key).source.get("store")
+        except (KeyError, ValueError, AttributeError):
+            return None
+        return store if store in gameversion.KNOWN else None
+    return None
 
 
 def _read_located(ctx: OpContext, source: PairSource,

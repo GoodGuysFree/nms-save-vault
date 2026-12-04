@@ -74,10 +74,24 @@ def test_an_xbox_save_takes_an_edit_and_its_size_field_follows(tmp_path, make_wg
         k: v for k, v in msstore.parse_ms_meta(bytes(stored)).items() if k != "size_field"}
 
 
-def test_a_save_of_a_newer_game_is_refused(tmp_path):
-    _m, data, plain = steam_member(tmp_path / "st_1", base_version=99_999)
-    with pytest.raises(saveedit.EditRefused, match="newer"):
-        saveedit.rebuild("steam", data, plain, [savepatch.Replace(UNITS, b"1")])
+def test_a_save_of_a_newer_or_older_game_is_edited(tmp_path):
+    """The edit changes only its own spans; whether the version was tested is the plan's
+    warning (owner 2026-12-04), not a refusal here."""
+    for bv in (99_999, 4100):
+        _m, data, plain = steam_member(tmp_path / f"st_{bv}", base_version=bv)
+        out = saveedit.rebuild("steam", data, plain, [savepatch.Replace(UNITS, b"1")])
+        assert savejson.decode_save(out.data).root[K("PlayerStateData")][K("Units")] == 1
+
+
+def test_a_save_of_a_newer_meta_format_is_refused(tmp_path):
+    import struct
+
+    _m, data, plain = steam_member(tmp_path / "st_1")
+    bumped = bytearray(plain)
+    for off in (formats.OFF_META_FORMAT, formats.OFF_META_FORMAT_TAIL):
+        struct.pack_into("<I", bumped, off, formats.META_FORMAT_4 + 1)
+    with pytest.raises(saveedit.EditRefused, match="newer game version"):
+        saveedit.rebuild("steam", data, bytes(bumped), [savepatch.Replace(UNITS, b"1")])
 
 
 def test_a_meta_that_disagrees_with_its_data_is_refused(tmp_path):

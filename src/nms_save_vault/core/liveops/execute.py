@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .. import appinfo, formats, lz4_block, meta, msstore, safety, savedir
+from .. import appinfo, formats, gameversion, lz4_block, meta, msstore, safety, savedir
 from ..organizer.journal import Journal
 from ..organizer.locator import LiveMember, Location, PreserveFailed
 from ..organizer.model import LiveRef, LiveTarget, new_op_id, pid_kind
@@ -357,12 +357,22 @@ def _cross_source(src: LoadedSource, rt: ResolvedTarget) -> LoadedSource:
         raise _Abandon("not_started", "CROSS_PLATFORM_GATED", warning_text("CROSS_PLATFORM_GATED"))
     problems = transfer.source_problems(src)
     if problems:
-        raise _Abandon("not_started", problems[0], warning_text(problems[0]))
+        raise _Abandon("not_started", problems[0], _cross_text(problems[0], rt))
     try:
         return transfer.adapt(src, rt.target.platform)
     except convert.ConvertUnsupported as exc:
         code = transfer.code_of(exc)
-        raise _Abandon("not_started", code, warning_text(code)) from exc
+        raise _Abandon("not_started", code, _cross_text(code, rt)) from exc
+
+
+def _cross_text(code: str, rt: ResolvedTarget) -> str:
+    """The plain text of a refused crossing; GAME_TOO_OLD names the target's game."""
+    from .planner import warning
+
+    if code != "GAME_TOO_OLD":
+        return warning_text(code)
+    platform = rt.target.platform
+    return warning(code, game=gameversion.GAME_NAMES.get(platform, platform)).text
 
 
 def _preserve(ctx: OpContext, wt: OpTarget, op_id: str, kind: str,

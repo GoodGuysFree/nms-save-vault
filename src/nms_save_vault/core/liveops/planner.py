@@ -138,6 +138,15 @@ TEXTS = {
     "NOTHING_TO_KEEP": ("block", "{slot} is empty: there is nothing to keep."),
     "EMPTY_SLOT_MAY_REFILL": ("info", "{refill}"),
     "GAME_NEWER": ("block", gameversion.GAME_NEWER_TEXT),
+    "GAME_TOO_OLD": ("block", "This save is from a newer version of No Man's Sky than this app "
+                     "knows {game} has, so the game there may not load it. Nothing was "
+                     "changed."),
+    "UNTESTED_NEWER": ("warn", "This save is from a newer version of No Man's Sky than this "
+                       "app was tested with. Only what the change needs is written; the rest "
+                       "of the save is copied as it is."),
+    "UNTESTED_OLDER": ("warn", "This save is from a version of No Man's Sky before 7.00, older "
+                       "than this app was tested with. Only what the change needs is written; "
+                       "the rest of the save is copied as it is."),
     "META_LAYOUT": ("block", "The save's file layout cannot be rewritten safely, so it was not "
                     "touched. Nothing was changed."),
     "NO_SNAPSHOT": ("block", "There is no snapshot or full backup of this folder to restore. "
@@ -339,32 +348,49 @@ def outcome_text(kind: str, label: str, src: LoadedSource, slot: SlotNow) -> str
     return f"Swap into {label}"
 
 
-def newer_source(src: LoadedSource) -> bool:
-    """The source (either member) was written by a newer game version than the app knows."""
-    return any(m is not None and gameversion.newer_plain(src.platform, m.meta_plain)
-               for m in (src.pair.a, src.pair.b))
+def source_guard(src: LoadedSource) -> str:
+    """The game that wrote the source (a gameversion.KNOWN key): ``src.game``, else its
+    platform's (an import from a folder of unknown origin)."""
+    return src.game or src.platform
 
 
-def newer_slot(slot: SlotNow) -> bool:
-    """A save in the slot was written by a newer game version than the app knows."""
-    guard = gameversion.guard_for(slot.target.platform, slot.target.account_key)
-    return any(gameversion.newer(guard, m.meta.meta_format, m.meta.base_version)
-               for m in slot.present)
+def version_warnings(src: LoadedSource) -> list[Warning]:
+    """The source's game version, judged by the game that wrote it (D5 guard, owner
+    2026-12-04): a newer meta format is refused (GAME_NEWER); a version the app was not
+    tested with, older than 7.00 or newer than it knows, is written with a warning."""
+    guard = source_guard(src)
+    found = {gameversion.status_plain(src.platform, m.meta_plain, guard=guard)
+             for m in (src.pair.a, src.pair.b) if m is not None}
+    out = []
+    if "unsupported" in found:
+        out.append(warning("GAME_NEWER"))
+    if "newer" in found:
+        out.append(warning("UNTESTED_NEWER"))
+    if "older" in found:
+        out.append(warning("UNTESTED_OLDER"))
+    return out
 
 
-def newer_for_target(src: LoadedSource, target: LiveTarget) -> bool:
-    """The source is newer than the game of ``target``'s folder knows: a Steam save is fine for
-    Steam but not for GOG's folder while GOG's game is behind (gameversion.KNOWN["gog"])."""
+def too_old_target(src: LoadedSource, target: LiveTarget) -> Warning | None:
+    """GAME_TOO_OLD when the source goes into another game than the one that wrote it and is
+    newer than the version the app knows that game has: a Steam save into GOG's folder while
+    GOG's game is behind (gameversion.KNOWN["gog"]), or into Xbox while the Xbox app is."""
     guard = gameversion.guard_for(target.platform, target.account_key)
-    return any(m is not None and gameversion.newer_plain(src.platform, m.meta_plain, guard=guard)
-               for m in (src.pair.a, src.pair.b))
+    if guard == source_guard(src):
+        return None                           # the game that wrote it loads it
+    for m in (src.pair.a, src.pair.b):
+        fields = None if m is None else gameversion.fields_plain(src.platform, m.meta_plain)
+        if fields is not None and gameversion.too_new_for(guard, fields[1]):
+            return warning("GAME_TOO_OLD", game=gameversion.GAME_NAMES.get(guard, guard))
+    return None
 
 
 def _slot_warnings(ctx: OpContext, src: LoadedSource, now: AccountNow, slot: SlotNow,
                    kind: str, label: str, kept: dict) -> list[Warning]:
     out = []
-    if newer_slot(slot) or (src is not None and newer_for_target(src, slot.target)):
-        out.append(warning("GAME_NEWER"))
+    too_old = None if src is None else too_old_target(src, slot.target)
+    if too_old is not None:
+        out.append(too_old)
     head = slot.head
     if kind == "noop":
         out.append(warning("ALREADY_LIVE", slot=label))
@@ -412,9 +438,7 @@ def _steam_pending(ctx: OpContext, now: AccountNow, slot: SlotNow) -> bool:
 def _plan_warnings(ctx: OpContext, src: LoadedSource, account: LiveRef,
                    now: AccountNow | None) -> list[Warning]:
     """The warnings of the operation as a whole (not of one slot)."""
-    out = []
-    if newer_source(src):
-        out.append(warning("GAME_NEWER"))
+    out = version_warnings(src)
     vault = vault_problem(ctx)
     if vault:
         out.append(vault)
@@ -458,7 +482,9 @@ def _cross_platform_warnings(src: LoadedSource, account: LiveRef) -> list[Warnin
     the ordinary OTHER_ACCOUNT, XBOX_QUOTA and CROSS_SAVE_ON warnings of the plan."""
     if not transfer.validated(src.platform, account.platform):
         return [warning("CROSS_PLATFORM_GATED")]
-    return [warning(code) for code in transfer.source_problems(src)]
+    game = gameversion.GAME_NAMES.get(account.platform, account.platform)
+    return [warning(code, game=game) if code == "GAME_TOO_OLD" else warning(code)
+            for code in transfer.source_problems(src)]
 
 
 def vault_problem(ctx: OpContext) -> Warning | None:
@@ -685,7 +711,9 @@ def _plan(ctx: OpContext, kind: str, parts, warnings: list[Warning], outcome: st
                                            stamped=kind != "panic_restore")
             except convert.ConvertUnsupported as exc:
                 code = transfer.code_of(exc)
-                return _refusal(ctx, parts[0][0], kind, warning(code), parts[0][4])
+                game = gameversion.GAME_NAMES.get(rt.target.platform, rt.target.platform)
+                return _refusal(ctx, parts[0][0], kind, warning(code, game=game) if
+                                code == "GAME_TOO_OLD" else warning(code), parts[0][4])
             except ValueError:
                 return _refusal(ctx, parts[0][0], kind, warning("META_LAYOUT"), parts[0][4])
             writes = tuple(p.write for p in planned)
@@ -703,10 +731,10 @@ def _plan(ctx: OpContext, kind: str, parts, warnings: list[Warning], outcome: st
         quota = _quota(parts, write_bytes)
         if quota:
             warnings = list(warnings) + [quota]
-    if any(newer_slot(slot) or (src is not None and (newer_source(src)
-                                                     or newer_for_target(src, slot.target)))
-           for _rt, _now, slot, src, _ps in parts):
-        warnings = list(warnings) + [warning("GAME_NEWER")]       # swap, promote, undo, restore
+    for _rt, _now, slot, src, _ps in parts:                   # swap, promote, undo, restore
+        if src is not None:
+            too_old = too_old_target(src, slot.target)
+            warnings = list(warnings) + version_warnings(src) + ([too_old] if too_old else [])
     warnings = _unique(warnings)
     blocked = tuple(w for w in warnings if w.severity == "block")
     confirmations = frozenset(w.code for w in warnings if w.severity == "confirm")

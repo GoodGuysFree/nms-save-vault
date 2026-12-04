@@ -128,10 +128,10 @@ tool prints the entry id.
 - In the Organizer, pick the version from before the change and put it back into its slot.
 - From the command line: `nmsvault-cli place --from <entry id> --src-slot <slot> S<slot>`.
 
-The app refuses to put back a save written by a **newer game version than the app knows**.
-After a game update, update NMS Save Vault first. Failing that, copy the files back by hand from
-your own extra copy, with the game closed: `saveN.hg` and `mf_saveN.hg` for both saves of the
-slot.
+A save written by a **newer game version than the app knows** is put back with a warning
+(NMS Save Vault 0.6.7 and earlier refused it). If the app refuses anyway, copy the files back by
+hand from your own extra copy, with the game closed: `saveN.hg` and `mf_saveN.hg` for both saves
+of the slot.
 
 ## License
 

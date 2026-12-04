@@ -139,12 +139,12 @@ def test_game_newer_is_refused_both_ways():
     newer = gameversion.KNOWN["steam"].base_version + 1
     with pytest.raises(ConvertUnsupported) as err:
         convert.steam_to_xbox(bytes(_steam_plain(data, base=newer)), data, TS)
-    assert err.value.reason == "GAME_NEWER"
+    assert err.value.reason == "GAME_TOO_OLD"
     x = bytearray(xbox_meta("W", ts=TS, pid=PID))
     struct.pack_into("<I", x, 0, gameversion.KNOWN["xbox"].base_version + 1)
     with pytest.raises(ConvertUnsupported) as err:
         convert.xbox_to_steam_plain(bytes(x), data, TS)
-    assert err.value.reason == "GAME_NEWER"
+    assert err.value.reason == "GAME_TOO_OLD"
 
 
 def test_a_save_newer_than_the_target_platform_knows_is_refused(monkeypatch):
@@ -158,7 +158,11 @@ def test_a_save_newer_than_the_target_platform_knows_is_refused(monkeypatch):
                         gameversion.KnownFormat(formats.META_FORMAT_4, 4233, ()))
     with pytest.raises(ConvertUnsupported) as err:
         convert.steam_to_xbox(bytes(_steam_plain(data, base=4234)), data, TS)
-    assert err.value.reason == "GAME_NEWER"
+    assert err.value.reason == "GAME_TOO_OLD"
+    assert convert.steam_to_xbox(bytes(_steam_plain(data, base=4233)), data, TS)
+    # newer than its own game's known version, but the target's knows it: it crosses
+    monkeypatch.setitem(gameversion.KNOWN, "steam",
+                        gameversion.KnownFormat(formats.META_FORMAT_4, 4232, ()))
     assert convert.steam_to_xbox(bytes(_steam_plain(data, base=4233)), data, TS)
     monkeypatch.setitem(gameversion.KNOWN, "steam",
                         gameversion.KnownFormat(formats.META_FORMAT_4, 4233, ()))
@@ -168,7 +172,7 @@ def test_a_save_newer_than_the_target_platform_knows_is_refused(monkeypatch):
     struct.pack_into("<I", x, 0, 4234)
     with pytest.raises(ConvertUnsupported) as err:
         convert.xbox_to_steam_plain(bytes(x), data, TS)
-    assert err.value.reason == "GAME_NEWER"
+    assert err.value.reason == "GAME_TOO_OLD"
 
 
 def test_steam_meta_with_unmapped_data_or_wrong_size_is_refused():

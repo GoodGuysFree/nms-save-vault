@@ -34,8 +34,8 @@ from .words import (METHOD_WORDS, NO_BACKUP, NO_BACKUP_TIP, OUTSIDE_ONLY_TIP, PI
 #: of the shown save file, ``("link", head, pid)`` to one of another.
 Segment = tuple[str, tuple]
 
-NEWER_NOTICE = ("written by a newer game version than this app knows - it cannot be moved "
-                "until the app is updated")
+NEWER_NOTICE = ("written by a newer game version than this app was tested with - moving or "
+                "changing it warns first")
 NO_PARENT = "no recorded parent - not linked; listed by date, nothing to compare with"
 
 

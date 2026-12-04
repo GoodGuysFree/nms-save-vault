@@ -679,7 +679,7 @@ class _Builder:
         stores = tuple(sorted({s for v in vids for s in self.stores(v)}, key=_platform_order))
         if meta is not None and meta.valid and any(   # the stores are gameversion.KNOWN's keys
                 gameversion.newer(s, meta.meta_format, meta.base_version) for s in stores):
-            flags.add("newer")           # written by a newer game version: no live write (D5)
+            flags.add("newer")           # written by a newer game version: a write warns (D5)
         return VersionRow(
             pid=pid, pair=p.pair, head=p.head, head_member=p.head_member, partner=p.partner,
             name=meta.name if meta else "", summary=meta.summary if meta else "",

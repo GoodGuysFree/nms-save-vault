@@ -451,7 +451,10 @@ unless the caller echoes it; `block` means `execute` refuses.
 | `CROSS_SAVE_ON` | warn | plan | accountdata CrossSaves true (if known) | "Hello Games cross-save is on: the game may ask which copy to keep." |
 | `STEAM_CLOUD_OTHER_DEVICE` | info | plan | cloud mode steam-cloud | "If Steam asks at the next launch, choose the copy on this PC." |
 | `GOG_CLOUD_OTHER_DEVICE` | info | plan | cloud mode gog | "If GOG Galaxy asks at the next launch, keep the copy on this PC." |
-| `GAME_NEWER` | block | slot + plan | a save in the slot, or the source, is newer than the game of the target folder knows (`gameversion.guard_for`: GOG's `DefaultUser` by `KNOWN["gog"]`; a Steam save into Xbox is refused by the Xbox guard as well, already in the convert step) | "This save was written by a newer game version than this app knows. Update the app before moving it." |
+| `GAME_NEWER` | block | plan | the source's meta format is newer than the app knows (owner 2026-12-04: before, any newer BaseVersion, in the source or the slot) | "This save was written by a newer game version than this app knows. Update the app before moving it." |
+| `GAME_TOO_OLD` | block | slot + plan | the source goes into another game than the one that wrote it (`gameversion.guard_for` of the folder it was captured from vs the target's: GOG's `DefaultUser` by `KNOWN["gog"]`) and is newer than the version the app knows that game has; a Steam save into Xbox is refused in the convert step as well | "This save is from a newer version of No Man's Sky than this app knows {game} has, so the game there may not load it. Nothing was changed." |
+| `UNTESTED_NEWER` | warn | plan | the source's BaseVersion is newer than the newest the app knows, judged by the game that wrote it (owner 2026-12-04: written with a warning, not refused) | "This save is from a newer version of No Man's Sky than this app was tested with. Only what the change needs is written; the rest of the save is copied as it is." |
+| `UNTESTED_OLDER` | warn | plan | the source's BaseVersion is before 7.00 (4222) | "This save is from a version of No Man's Sky before 7.00, older than this app was tested with. ..." (as above) |
 | `XBOX_SYNC_BUSY` | block (soft) | plan | `containers.index` mtime < 60 s ago | "Xbox is still syncing. Try again in a minute." |
 | `XBOX_QUOTA` | warn / block | plan | wgs total after the op > 200 MB / > 256 MB | "Xbox cloud space would be nearly full / over the 256 MB limit." |
 | `VAULT_UPGRADE_NEEDED` | block | plan | `core.store.vault_mode(vault_root) != "store"` (D3 upgrade not done, running or failed) | "Upgrade the vault first: Tools > Vault upgrade... Nothing was changed." |
@@ -1385,7 +1388,8 @@ the owner's own oplog, R8 E1; R7 2.6 row 7).
 **Status (2026-10-18): T1 and T2 passed; the gate is lifted; G1 is a built-in record.** Both
 directions are open (record in `liveops/transfer.py`: runs T1/T2, meta format 2004, Steam 432 B
 <-> Xbox 360 B, BaseVersion 4228). The check uses the direction and the source meta format and
-lengths; BaseVersion is recorded as information only, a newer game is refused by `GAME_NEWER`.
+lengths; BaseVersion is recorded as information only, a save newer than the target's game is
+refused by `GAME_TOO_OLD` (before 2026-12-04: `GAME_NEWER`).
 A transfer is now an ordinary Place: it may replace an
 occupied slot (the evicted pair is preserved into the vault first), needs no env switch and no
 fresh backup, and Undo of a replace puts the evicted version back (a same-platform place). A

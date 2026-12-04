@@ -66,17 +66,19 @@ def test_the_guard_of_a_folder_is_gog_only_for_gog_s_own_folder():
 
 
 def test_a_save_newer_than_gog_s_game_is_not_put_into_gog(tmp_path, gog_behind):
-    """Steam's game writes NEWEST; GOG's knows NEWEST - 1. Into GOG: GAME_NEWER, with
-    the same code and text as every other newer save; into Steam: no such block."""
+    """Steam's game writes NEWEST; GOG's knows NEWEST - 1. Into GOG: GAME_TOO_OLD, as GOG's
+    game may not load it (kept by the owner 2026-12-04); into Steam: no such block."""
     world = steam_world(tmp_path, other_name="DefaultUser")
     steam_save(world.live, 4, 0, "Fresh", 100, POLESTAR + 1, T0 + 500, base_version=NEWEST)
     ctx = world.refresh()
     fresh = live_steam_source(world, 4)
     into_gog = plan_place(ctx, fresh, GOG.target(5))
-    assert "GAME_NEWER" in codes(into_gog.blocked)
-    (block,) = [w for w in into_gog.blocked if w.code == "GAME_NEWER"]
-    assert block.text == gameversion.GAME_NEWER_TEXT
-    assert "GAME_NEWER" not in codes(plan_place(ctx, fresh, STEAM.target(5)).blocked)
+    (block,) = [w for w in into_gog.blocked if w.code == "GAME_TOO_OLD"]
+    assert block.text == ("This save is from a newer version of No Man's Sky than this app "
+                          "knows GOG has, so the game there may not load it. Nothing was "
+                          "changed.")
+    into_steam = plan_place(ctx, fresh, STEAM.target(5))
+    assert not codes(into_steam.blocked) & {"GAME_NEWER", "GAME_TOO_OLD"}
 
 
 def test_a_swap_that_puts_a_newer_save_into_gog_is_blocked(tmp_path, gog_behind):
@@ -88,22 +90,26 @@ def test_a_swap_that_puts_a_newer_save_into_gog_is_blocked(tmp_path, gog_behind)
     steam_save(world.other, 4, 0, "Old", 100, POLESTAR + 3, T0 + 400, base_version=NEWEST - 1)
     ctx = world.refresh()
     swap = plan_swap(ctx, STEAM.target(4), GOG.target(4))
-    assert "GAME_NEWER" in codes(swap.blocked)
+    assert "GAME_TOO_OLD" in codes(swap.blocked)
     steam_save(world.other, 6, 0, "Old2", 100, POLESTAR + 4, T0 + 400, base_version=NEWEST - 1)
     ctx = world.refresh()
-    assert "GAME_NEWER" not in codes(plan_swap(ctx, GOG.target(4), GOG.target(6)).blocked)
+    assert not codes(plan_swap(ctx, GOG.target(4), GOG.target(6)).blocked) & {
+        "GAME_NEWER", "GAME_TOO_OLD"}
 
 
-def test_a_gog_save_newer_than_gog_s_game_is_not_edited(tmp_path, gog_behind):
+def test_a_gog_save_newer_than_gog_s_game_is_edited_with_a_warning(tmp_path, gog_behind):
+    """GOG's game wrote it, so it loads it: only the warning that the app was not tested
+    with that version (owner 2026-12-04)."""
     world = _gog_world(tmp_path)
     for member in (0, 1):
         body = b'{"' + K("SaveName").encode() + b'":"Main","m":%d}' % member
         steam_save(world.other, 1, member, "Main", 7200 - member, MAIN, T0 + 100 - member,
                    payload=body + b"\x00", base_version=NEWEST)
     ctx = world.refresh()
-    with pytest.raises(EditRefused, match="newer game version"):
-        plan_edit(ctx, GOG.target(1), [AddMember((), "Units", b"1")], what="x")
-    plan_edit(ctx, STEAM.target(1), [AddMember((), "Units", b"1")], what="x")   # Steam: fine
+    plan = plan_edit(ctx, GOG.target(1), [AddMember((), "Units", b"1")], what="x")
+    assert not plan.blocked and "UNTESTED_NEWER" in codes(plan.warnings)
+    plan = plan_edit(ctx, STEAM.target(1), [AddMember((), "Units", b"1")], what="x")
+    assert not plan.blocked
 
 
 def test_a_backup_of_gog_s_folder_is_named_gog_and_kept_as_steam_format(tmp_path):
@@ -130,7 +136,12 @@ def test_known_game_version_judges_a_gog_save_by_gog_s_game(tmp_path, gog_behind
                    extra=folder.name)
     gog_member = savedir.scan_slot(world.other, 6).a
     steam_member = savedir.scan_slot(world.live, 6).a
-    assert api.known_game_version(gog_member, platform="steam") is False
+    assert api.game_version_status("steam", gog_member.info.meta_format,
+                                   gog_member.info.base_version, account_key="DefaultUser") == "newer"
+    assert api.game_version_status("steam", steam_member.info.meta_format,
+                                   steam_member.info.base_version) == "known"
+    # both may be written: GOG's newer one with a warning
+    assert api.known_game_version(gog_member, platform="steam") is True
     assert api.known_game_version(steam_member, platform="steam") is True
 
 

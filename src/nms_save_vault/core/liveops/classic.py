@@ -320,9 +320,10 @@ def index_repair_problem(vault: Vault, entry, live_dir: Path) -> str | None:
 
 
 def _index_repair_plan(vault: Vault, entry, live_dir: Path, raw: bytes, why: str) -> _IndexRepairPlan:
-    """The guard (nothing is written): an index of an unknown or newer version, a save from a
-    newer game (in the folder or the backup), a backup of another account, or a lost record
-    that cannot be rebuilt each refuse the repair - never a guess."""
+    """The guard (nothing is written): an index of an unknown or newer version, a save of a
+    meta format newer than the app knows (in the folder or the backup), a backup of another
+    account, or a lost record that cannot be rebuilt each refuse the repair - never a guess.
+    A save's BaseVersion does not: the repair rewrites the index only (owner 2026-12-04)."""
     from ..store import classic as store_classic
 
     refuse_newer = ops.OperationError(gameversion.GAME_NEWER_TEXT)
@@ -336,8 +337,8 @@ def _index_repair_plan(vault: Vault, entry, live_dir: Path, raw: bytes, why: str
         _info, theirs_containers = msstore.parse_containers_index(Path(folder))
         for c in theirs_containers:
             if c.meta_file is not None and c.meta_file.is_file() and \
-                    gameversion.newer_plain("xbox", c.meta_file.read_bytes()):
-                raise refuse_newer             # the backup holds a save from a newer game
+                    gameversion.unsupported_plain("xbox", c.meta_file.read_bytes()):
+                raise refuse_newer             # the backup holds a meta format it does not know
     if header is None:
         if entry.source != Path(live_dir).name:
             raise ops.OperationError(
@@ -349,10 +350,10 @@ def _index_repair_plan(vault: Vault, entry, live_dir: Path, raw: bytes, why: str
         raise ops.ForeignAccountError(
             f"'{entry.id}' was taken from another Xbox account. Restoring it would write that "
             "account's save index into this one, so it is refused. Nothing was changed.")
-    for _ident, rec in records:                # what still reads must not be from a newer game
+    for _ident, rec in records:                # what still reads: no meta format it does not know
         c = msstore._parse_record(rec, live_dir)
         if c.meta_file is not None and c.meta_file.is_file() and \
-                gameversion.newer_plain("xbox", c.meta_file.read_bytes()):
+                gameversion.unsupported_plain("xbox", c.meta_file.read_bytes()):
             raise refuse_newer
     held = {msstore._parse_record(rec, live_dir).dir_guid for _i, rec in records}
     orphans = sorted(p.name for p in live_dir.iterdir()

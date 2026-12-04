@@ -84,6 +84,9 @@ PINNED = {
     "is_stamp": ("function", "(recorded: 'object') -> 'bool'"),
     "items": ("function", "(node: 'object', *path: 'str') -> 'list'"),
     "known_game_version": ("function", "(member: 'MemberView', *, platform: 'str') -> 'bool'"),
+    "game_version_status": ("function", "(platform: 'str', meta_format: 'int', "
+                                        "base_version: 'int', *, account_key: 'str' = '') "
+                                        "-> 'str'"),
     "read_account": ("function", "(folder: 'str | Path') -> 'dict | None'"),
     "owner_time": ("function", "(base: 'object') -> 'int | None'"),
     "player_name": ("function", "(root: 'dict', platform: 'str') -> 'str | None'"),
@@ -294,10 +297,13 @@ def test_an_xbox_save_is_found_and_decoded(tmp_path, make_wgs_account):
     assert api.known_game_version(member, platform="xbox")
 
 
-def test_a_save_from_a_newer_game_or_with_an_unreadable_meta_is_not_known(tmp_path):
+def test_a_save_from_a_newer_game_may_be_written_one_with_an_unreadable_meta_not(tmp_path):
+    """Owner 2026-12-04: outside the tested versions a write warns; it is not refused."""
     folder = tmp_path / "st_1"
     _save(folder, units=1, base_version=99_999)
-    assert not api.known_game_version(api.scan_save_dir(folder).slots[1].a, platform="steam")
+    member = api.scan_save_dir(folder).slots[1].a
+    assert api.known_game_version(member, platform="steam")
+    assert api.game_version_status("steam", member.info.meta_format, 99_999) == "newer"
     _save(folder, units=1)
     (folder / "mf_save.hg").write_bytes(b"not a meta")
     assert not api.known_game_version(api.scan_save_dir(folder).slots[1].a, platform="steam")
