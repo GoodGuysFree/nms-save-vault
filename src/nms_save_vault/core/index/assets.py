@@ -31,8 +31,9 @@ from .privacy import DENIED, owner_time
 
 #: Raised whenever what :func:`assets_of`, :func:`state_of` or ``inventories_of`` give for
 #: the same save changes (a key, a state, a field read differently): an app that keeps their
-#: results reads every save again (``api.INDEX_VERSION``).
-INDEX_VERSION = 2
+#: results reads every save again (``api.INDEX_VERSION``). 3: a pilot's key is its NPC and
+#: ship only, its traits a fact (core 0.6.8.2).
+INDEX_VERSION = 3
 
 #: Every kind, in the order :func:`assets_of` lists them.
 KINDS = ("ship", "corvette", "multitool", "freighter", "frigate", "pilot", "exocraft",
@@ -222,8 +223,11 @@ def _frigates(context: str, base: tuple, psd: dict) -> list[Asset]:
 
 
 def _pilots(context: str, base: tuple, psd: dict) -> list[Asset]:
-    """A filled squadron slot names its pilot's model. ``Asset.model`` is the pilot's ship;
-    ``facts``: ``npc`` (the pilot's own model path), ``rank``."""
+    """A filled squadron slot names its pilot's model. A pilot is its NPC and its ship (the
+    game tells squadron members apart by the ship's seed); its traits and class are what it is
+    like, and an editor changes them (NMS Savecraft, 2026-12-04), so they are facts, not the
+    key. ``Asset.model`` is the pilot's ship; ``facts``: ``npc`` (the pilot's own model path),
+    ``rank``, ``traits`` (its TraitsSeed)."""
     out = []
     for index, pilot in enumerate(items(psd, "SquadronPilots")):
         npc = text(get(pilot, "NPCResource", "Filename"), MODEL_LIMIT)
@@ -231,11 +235,11 @@ def _pilots(context: str, base: tuple, psd: dict) -> list[Asset]:
             continue
         out.append(Asset(context, "pilot", index, base + ("SquadronPilots", index),
                          _key(seed(get(pilot, "NPCResource", "Seed")),
-                              seed(get(pilot, "ShipResource", "Seed")),
-                              seed(get(pilot, "TraitsSeed"))),
+                              seed(get(pilot, "ShipResource", "Seed"))),
                          "", text(get(pilot, "ShipResource", "Filename"), MODEL_LIMIT) or None,
                          None, None, None, None,
-                         {"npc": npc, "rank": integer(get(pilot, "PilotRank"))}))
+                         {"npc": npc, "rank": integer(get(pilot, "PilotRank")),
+                          "traits": seed(get(pilot, "TraitsSeed"))}))
     return out
 
 

@@ -133,12 +133,28 @@ def test_each_asset_reads_its_key_name_model_class_and_use():
         {"race": "Traders", "expeditions": 4})
     (pilot,) = k["pilot"]
     assert (pilot.key, pilot.model, pilot.facts) == (
-        "0x00000000000000B1|0x00000000000000B2|0x00000000000000B3", SHIP,
-        {"npc": "MODELS/NPC.SCENE.MBIN", "rank": 2})
+        "0x00000000000000B1|0x00000000000000B2", SHIP,
+        {"npc": "MODELS/NPC.SCENE.MBIN", "rank": 2, "traits": "0x00000000000000B3"})
     placed, holding = k["exocraft"]
     assert (placed.key, placed.name, placed.model, placed.cls, placed.current) == (
         "slot:1", "Mule", None, "C", True)
     assert (holding.key, holding.current) == ("slot:2", False)
+
+
+def test_a_pilot_keeps_its_key_when_its_traits_or_class_change():
+    """A pilot is its NPC and its ship (the game tells squadron members apart by the ship's
+    seed); its traits and class are what it is like. Savecraft changes those (SC relay 222,
+    GGF 2026-12-04): the same pilot, changed - never one removed and another added."""
+    root = obf(SAVE)
+    (before,) = [a for a in assets_of(root) if a.kind == "pilot"]
+    changed = copy.deepcopy(SAVE)
+    pilot = changed["BaseContext"]["PlayerStateData"]["SquadronPilots"][0]
+    pilot["TraitsSeed"], pilot["PilotRank"] = "0xC7", 3
+    root2 = obf(changed)
+    (after,) = [a for a in assets_of(root2) if a.kind == "pilot"]
+    assert after.key == before.key
+    assert (after.facts["traits"], after.facts["rank"]) == ("0x00000000000000C7", 3)
+    assert state_of(root2, after) != state_of(root, before)
 
 
 def test_siblings_have_their_own_key_and_a_gifted_egg_s_sender_is_never_read():
@@ -352,7 +368,7 @@ def readers_digest() -> str:
 
 #: What the readers give for SAVE, per INDEX_VERSION. When this test fails, the readers changed
 #: what they give: raise INDEX_VERSION (apps' caches are read again) and pin the new digest.
-READERS = {2: "fdc7dc8473bcbf97"}
+READERS = {2: "fdc7dc8473bcbf97", 3: "bcbd5653e6639680"}
 
 
 def test_what_the_readers_give_is_pinned_to_index_version():
