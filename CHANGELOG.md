@@ -22,6 +22,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 - Empty slot starts with: you are safe.
   The window that shows how to empty a slot yourself now opens, in large letters, with "You
   are safe! I cannot empty a slot.": nothing in it changes your saves.
+- Apps sharing the vault can back up and zip your saves.
+  The core library lets an app such as NMS Savecraft make a full backup of every live save
+  folder into the vault, as File > Back up all live folders now does (`back_up_live()`), and
+  one zip of them outside the vault, each file checked in it (`zip_live_folders()`). Both
+  only read your save folders. Additive: the core's API version stays 1.
 - Clearer messages when another app changes your saves.
   The core's words, as NMS Savecraft and NMS Save Vault both show them: a change NMS
   Savecraft made is called its change, never "a move"; nothing sends you to a command only NMS

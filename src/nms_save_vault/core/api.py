@@ -38,6 +38,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import accountdata, discover, gameversion, locations, safety, savedir, state
+from .livezip import LiveZip, LiveZipError
 from . import platform as hostmod
 from .appinfo import CORE_VERSION, VAULT, AppIdentity, app_of, current, is_stamp, set_app
 from .index.extract import CtxInput, SaveInput, contexts_of
@@ -121,6 +122,8 @@ __all__ = [
     # where things are, whether the game runs, and whether another app changed the vault
     "create_vault", "default_vault_dir", "game_running", "live_save_dirs", "vault_dir",
     "writes_open",
+    # the user's own copies: a full backup of the live folders into the vault, a zip outside it
+    "LiveBackup", "LiveZip", "LiveZipError", "back_up_live", "zip_live_folders",
     "vault_stamp",
     # the saves on disk
     "MemberView", "SaveDirView", "SlotView", "platform_of", "scan_save_dir",
@@ -265,6 +268,64 @@ def live_save_dirs() -> list[Path]:
     """Every live save folder on this machine: Steam and GOG account folders, then Microsoft
     Store / Game Pass ones."""
     return [*locations.find_live_save_dirs(), *locations.find_microsoft_save_dirs()]
+
+
+@dataclass(frozen=True)
+class LiveBackup:
+    """What :func:`back_up_live` did with one live save folder: the id of the full backup it
+    made (``entry_id``), else why not: ``skipped`` (it holds no saves) or ``error``."""
+    folder: Path
+    entry_id: str | None
+    skipped: str
+    error: str
+
+
+def back_up_live(vault_root: str | Path | None, folders: Iterable[str | Path], *,
+                 label: str = "", warnings: list[str] | None = None) -> list[LiveBackup]:
+    """A full backup of each live save folder (Steam, GOG, an Xbox account's) into the vault
+    at ``vault_root`` (None: :func:`vault_dir`), as NMS Save Vault's File > Back up all live
+    folders now makes them: one after another, a folder named twice once, one without saves
+    skipped, one that fails reported while the others still go. ``label`` names each backup;
+    ``warnings`` collects what the user should see. The live folders are only read; the
+    vault's lock keeps this apart from every other write to it, by any app. Call
+    :func:`set_app` first. Raises :class:`StoreUnavailable` (no vault there: its drive not
+    connected), :class:`StoreNotUpgraded` or :class:`StoreTooNew` as :func:`open_live`
+    does."""
+    if current().name == VAULT:
+        raise ValueError("name the app with set_app() before writing")
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    if not root.is_dir():
+        raise StoreUnavailable("The vault cannot be found: connect the drive it is on. "
+                               "Nothing was backed up.")
+    VersionStore.open(root, lock=vault_lock(root), live_roots=(), read_only=True)
+    from . import operations
+
+    done = operations.back_up_folders(Vault(root), [Path(f) for f in folders],
+                                      label_for=lambda _folder: label, warnings=warnings)
+    return [LiveBackup(d.folder, d.entry.id if d.entry is not None else None, d.skipped,
+                       d.error) for d in done]
+
+
+def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
+                     progress: Callable[[int, int], None] | None = None,
+                     replace: bool = False,
+                     vault_root: str | Path | None = None) -> LiveZip:
+    """One zip at ``dest_zip`` of every file of each live save folder (Xbox: its
+    ``containers.index`` and blobs too), one top-level folder per save folder named by its
+    platform and folder (``Steam - st_...``, ``GOG - DefaultUser``, ``Xbox - ...``): the user's
+    own copy, outside the vault. Each file is checked in the zip against what was read; the zip
+    is written under a temporary name and renamed only when whole, so a failed run leaves no
+    half zip. The live folders and the vault are never written. Refused (nothing written), and
+    every read or write failure, raise :class:`LiveZipError` (``refused`` says which): a
+    destination inside the vault (``vault_root``, None: :func:`vault_dir`) or inside a live
+    save folder, an existing file unless ``replace``. ``progress(done, total)`` after each
+    file; run it on a worker thread."""
+    from . import livezip
+
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    return livezip.zip_live_folders(folders, dest_zip, vault_root=root,
+                                    live_roots=live_save_dirs(), progress=progress,
+                                    replace=replace)
 
 
 def game_running() -> bool | None:

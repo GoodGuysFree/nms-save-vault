@@ -210,6 +210,16 @@ PINNED = {
     "unpin_version": ("function", "(vault_root: 'str | Path', vid: 'str') -> 'None'"),
     "pinned_versions": ("function", "(vault_root: 'str | Path') -> 'frozenset[str]'"),
     "vault_size": ("function", "(vault_root: 'str | Path') -> 'int'"),
+    "LiveBackup": ("fields", ("folder", "entry_id", "skipped", "error"), ()),
+    "LiveZip": ("fields", ("path", "folders", "files", "bytes"), ()),
+    "LiveZipError": ("error", ("Exception", "BaseException")),
+    "back_up_live": ("function", "(vault_root: 'str | Path | None', folders: "
+                                 "'Iterable[str | Path]', *, label: 'str' = '', "
+                                 "warnings: 'list[str] | None' = None) -> 'list[LiveBackup]'"),
+    "zip_live_folders": ("function", "(folders: 'Iterable[str | Path]', dest_zip: "
+                                     "'str | Path', *, progress: 'Callable[[int, int], None] "
+                                     "| None' = None, replace: 'bool' = False, vault_root: "
+                                     "'str | Path | None' = None) -> 'LiveZip'"),
 }
 
 # Types the API hands out inside its own (MemberView.ref and .info, StoreEntry.members).
