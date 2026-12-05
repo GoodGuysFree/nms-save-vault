@@ -45,9 +45,12 @@ two suites never run at once, and check afterwards that the shared state is as i
 (GGF 2026-11-28: neither app's testing may affect the other's).
 
 ```pwsh
-uv run --extra dev pytest -n auto
-uv run --extra dev pytest -m killtest -n auto
+uv run python tools/hidden_desktop.py uv run --extra dev pytest -n auto
+uv run python tools/hidden_desktop.py uv run --extra dev pytest -m killtest -n auto
 ```
+
+`tools/hidden_desktop.py` runs them where their windows never reach your desktop, at idle
+priority, with at most four workers (docs/developers.md, Tests).
 
 The kill tests (`tests/test_kill_safety.py`, about three minutes) run each restore and backup
 in a child process and end it the way Task Manager does, at every step it takes and at random

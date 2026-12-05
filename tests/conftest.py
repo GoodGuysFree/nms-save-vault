@@ -16,6 +16,25 @@ import pytest
 
 from nms_save_vault.core import catalog, formats, meta, msstore, safety, slotmap
 
+from . import cpu_share
+
+
+def pytest_configure(config):
+    """At most four xdist workers, off one of the fastest cores, at idle priority, so the owner
+    can still work while the suite runs (tests/cpu_share.py; run it on the hidden desktop:
+    tools/hidden_desktop.py); once, in pytest's own process: its workers and all the tests
+    start inherit it."""
+    if not os.environ.get("PYTEST_XDIST_WORKER"):
+        asked = getattr(config.option, "numprocesses", None)
+        n = cpu_share.workers(asked)
+        if n != asked:
+            config.option.numprocesses = n
+            # xdist made its list of workers from -n already (its pytest_cmdline_main)
+            tx = list(getattr(config.option, "tx", None) or ())
+            if tx and all(t == "popen" for t in tx):
+                config.option.tx = ["popen"] * n
+        cpu_share.apply()
+
 # --- the write guard --------------------------------------------------------------------
 #
 # The owner's real data is strictly read-only, and so is everything of the app's in the
