@@ -35,7 +35,8 @@ from ..dpi import px, pxs
 from ..fmt import local_time, play_time
 from ..redact import RedactingTreeview
 from ..themeaware import ThemeRegistry
-from ..tooltip import Tooltip
+from .. import buttontips
+from ..tooltip import Tooltip, tip
 from . import factsui
 from .lanes import lane_cells, lane_width
 from .words import (APP_EDITED_TIP, NO_BACKUP, NO_BACKUP_TIP, NOT_LINKED_TIP, OUTSIDE_ONLY_TIP,
@@ -411,7 +412,9 @@ class OrganizerTable(ttk.Frame):
             if chip.name == "risk":
                 self.risk_tip = Tooltip(self.chip_buttons["risk"], lambda _w, _k: NO_BACKUP_TIP,
                                         lambda _e: "chip")
-        ttk.Button(bar, text="Columns...", command=self.choose_columns).pack(side=tk.RIGHT)
+        columns = ttk.Button(bar, text="Columns...", command=self.choose_columns)
+        columns.pack(side=tk.RIGHT)
+        tip(columns, buttontips.COLUMNS)
         self.find_var = tk.StringVar(value="")
         self.find = ttk.Entry(bar, textvariable=self.find_var, width=22)
         self.find.pack(side=tk.RIGHT, padx=pxs(8, 6))
@@ -896,7 +899,9 @@ class ColumnChooser(tk.Toplevel):
         self.moves: dict[tuple[str, int], ttk.Button] = {}
         buttons = ttk.Frame(self, padding=pxs(10, 0, 10, 10))
         buttons.pack(fill=tk.X)
-        ttk.Button(buttons, text="Reset", command=self.reset).pack(side=tk.LEFT)
+        reset = ttk.Button(buttons, text="Reset", command=self.reset)
+        reset.pack(side=tk.LEFT)
+        tip(reset, buttontips.RESET_COLUMNS)
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side=tk.RIGHT)
         ttk.Button(buttons, text="OK", command=self.ok).pack(side=tk.RIGHT, padx=pxs(0, 6))
         self._rows()

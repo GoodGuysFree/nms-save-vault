@@ -23,7 +23,9 @@ from ... import theme
 from ...core.organizer.notes import COMMENT_MAX, LABEL_MAX, NoteConflict, Notes
 from ...core.organizer.readmodel import ReadModel, VersionRow
 from ..dialogs import bind_escape, focus_first
+from .. import buttontips
 from ..dpi import fit_to_content, px, pxs
+from ..tooltip import tip
 from ..fmt import local_time, play_time
 from ..redact import RedactingTreeview, needs_latin1, rtext, rtitle, set_label, shown
 from ..themeaware import ThemeRegistry
@@ -146,6 +148,7 @@ class NotesWindow(tk.Toplevel):
         self.status.pack(side=tk.LEFT)
         self.revert_button = ttk.Button(row, text="Revert", command=self.revert)
         self.revert_button.pack(side=tk.RIGHT)
+        tip(self.revert_button, buttontips.REVERT)
         self.save_button = ttk.Button(row, text="Save note", command=self.save_note)
         self.save_button.pack(side=tk.RIGHT, padx=pxs(0, 6))
         self.conflict = ttk.Frame(note, style="Alert.TFrame", padding=px(6))
@@ -156,9 +159,12 @@ class NotesWindow(tk.Toplevel):
         self.theirs.pack(fill=tk.X, pady=pxs(4, 4))
         buttons = ttk.Frame(self.conflict, style="Alert.TFrame")
         buttons.pack(anchor="e")
-        ttk.Button(buttons, text="Take theirs", command=self.take_theirs).pack(side=tk.RIGHT)
-        ttk.Button(buttons, text="Keep mine", command=self.keep_mine).pack(
-            side=tk.RIGHT, padx=pxs(0, 6))
+        theirs = ttk.Button(buttons, text="Take theirs", command=self.take_theirs)
+        theirs.pack(side=tk.RIGHT)
+        mine = ttk.Button(buttons, text="Keep mine", command=self.keep_mine)
+        mine.pack(side=tk.RIGHT, padx=pxs(0, 6))
+        tip(theirs, buttontips.TAKE_THEIRS)
+        tip(mine, buttontips.KEEP_MINE)
         self._theirs_rev: int | None = None
 
         revisions = ttk.Labelframe(left, text="Earlier revisions of the save-file note",

@@ -26,7 +26,9 @@ from ..fmt import local_time, play_time
 from ..redact import RedactingTreeview, rtext, rtitle, set_label
 from ..themeaware import ThemeRegistry
 from .lanes import LaneCell, lane_cells, lane_width
-from ..tooltip import Tooltip
+from .. import buttontips
+from ..tooltip import Tooltip, tip
+from ..tooltip import tip as hover          # 'tip' is a row there
 from .words import (NOT_LINKED_TIP, PIN_LABEL, PIN_MARK, UNPIN_LABEL, edited_by_words, line_name,
                     stores_word, version_numbers)
 
@@ -448,6 +450,8 @@ class HistoryWindow(tk.Toplevel):
         self.all_button = ttk.Button(bar, text="All", command=lambda: self.set_mode("all"))
         self.key_button.pack(side=tk.LEFT)
         self.all_button.pack(side=tk.LEFT, padx=pxs(4, 8))
+        tip(self.key_button, buttontips.KEY_VERSIONS)
+        tip(self.all_button, buttontips.ALL_VERSIONS)
         self.explain = ttk.Label(bar, text=EXPLAIN, style="Muted.TLabel", wraplength=px(720),
                                  justify="left")
         self.explain.pack(side=tk.LEFT, fill=tk.X, expand=True)
@@ -509,6 +513,10 @@ class HistoryWindow(tk.Toplevel):
         for b in (self.move_button, self.compare_button, self.label_button, self.lock_button,
                   self.correct_button):
             b.pack(side=tk.LEFT, padx=pxs(0, 4))
+        for b, does in ((self.move_button, buttontips.MOVE), (self.compare_button, buttontips.COMPARE_VERSION),
+                        (self.label_button, buttontips.LABEL), (self.lock_button, buttontips.PIN_VERSION),
+                        (self.correct_button, buttontips.CORRECT)):
+            tip(b, does)
         self.panel = tk.Text(right, wrap="word", height=12, relief="flat", borderwidth=0,
                              highlightthickness=0, padx=px(8), pady=px(6), cursor="arrow",
                              font="TkDefaultFont", tabs=(px(96),), width=44, state="disabled")
@@ -690,11 +698,14 @@ class HistoryWindow(tk.Toplevel):
             else:
                 box = ttk.Frame(self.tips_frame)
                 box.grid(row=n, column=5, sticky="e")
-                ttk.Button(box, text="Move to live...",
-                           command=lambda h=tip.head: self._move(h)).pack(side=tk.LEFT)
-                ttk.Button(box, text="Compare with live",
-                           command=lambda h=tip.head: self._compare(h, None)).pack(
-                    side=tk.LEFT, padx=pxs(4, 0))
+                move = ttk.Button(box, text="Move to live...",
+                                  command=lambda h=tip.head: self._move(h))
+                move.pack(side=tk.LEFT)
+                compare = ttk.Button(box, text="Compare with live",
+                                     command=lambda h=tip.head: self._compare(h, None))
+                compare.pack(side=tk.LEFT, padx=pxs(4, 0))
+                hover(move, buttontips.MOVE)
+                hover(compare, buttontips.COMPARE_WITH_LIVE)
         self.tips_frame.columnconfigure(4, weight=1)
 
     # --- the selection ----------------------------------------------------------------------

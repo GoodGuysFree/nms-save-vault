@@ -32,7 +32,8 @@ from ..dpi import px, pxs
 from ..fmt import local_time, play_time
 from ..redact import ctext, shown
 from ..themeaware import ThemeRegistry
-from ..tooltip import Tooltip
+from .. import buttontips
+from ..tooltip import Tooltip, tip
 from .words import NO_BACKUP_TIP, edited_by_words, slot_words, store_colour
 
 ONE, TWO = "one", "two"
@@ -218,6 +219,9 @@ class LiveArea(ttk.Frame):
             picker.bind("<<ComboboxSelected>>", lambda _e, i=n: self._picked(i))
         self.order_tip = Tooltip(self.order_buttons[1], lambda _w, _k: GAME_ORDER_TIP,
                               key_at=lambda _e: "order")
+        tip(self.order_buttons[0], buttontips.SLOT_ORDER)
+        tip(self.mode_buttons[0], buttontips.ONE)
+        tip(self.mode_buttons[1], buttontips.TWO)
         self.canvas = tk.Canvas(self, highlightthickness=px(1), borderwidth=0,
                                 takefocus=True, height=px(200), width=px(460))
         self.canvas.pack(side=tk.TOP, fill=tk.BOTH, expand=True)

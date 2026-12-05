@@ -21,7 +21,9 @@ from ...core.liveops import (
 from ...core.organizer.model import LiveTarget
 from ...core.store import thinning
 from ..dialogs import bind_escape, cap_minsize, grab_owner, keep_on_screen
+from .. import buttontips
 from ..dpi import px, pxs
+from ..tooltip import tip
 from ..fmt import local_time, play_time
 from ..redact import rtitle, set_label, shown
 from ..themeaware import ThemeRegistry
@@ -60,6 +62,9 @@ class DoneBar(ttk.Frame):
         self.history = ttk.Button(self, text="Show in history", command=self._history)
         self.history.pack(side=tk.RIGHT, padx=px(4))
         self.undo = ttk.Button(self, text="Undo", command=self._undo)
+        for button, does in ((self.close, buttontips.DONE_CLOSE), (self.history, buttontips.DONE_HISTORY),
+                             (self.undo, buttontips.DONE_UNDO)):
+            tip(button, does)
         self.text.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
     def show(self, outcome: OpOutcome) -> None:
@@ -159,6 +164,7 @@ class PlanDialog(_Dialog):
         self.apply_button = ttk.Button(foot, text="", command=self.apply, default="active")
         self.apply_button.pack(side=tk.RIGHT, padx=pxs(0, 8))
         self.recover_button = ttk.Button(foot, text="Recover...", command=self._recover)
+        tip(self.recover_button, buttontips.RECOVER)
         ttk.Label(foot, text="Note (optional):").pack(side=tk.LEFT)
         self.note_var = tk.StringVar()
         ttk.Entry(foot, textvariable=self.note_var, width=26).pack(side=tk.LEFT, padx=px(6))
@@ -411,6 +417,7 @@ class RecoveryDialog(_Dialog):
             ttk.Radiobutton(line, text=word, value=c, variable=var).pack(side=tk.LEFT, padx=px(4))
         button = ttk.Button(line, text="Apply", command=lambda i=item: self.apply(i))
         button.pack(side=tk.RIGHT)
+        tip(button, buttontips.APPLY_RECOVERY)
         self.apply_buttons[item.op_id] = button
         self.result[item.op_id] = ttk.Label(box, text="", style="Muted.TLabel", wraplength=px(520))
         self.result[item.op_id].pack(anchor="w")
@@ -541,6 +548,7 @@ class OpsLogWindow(_Dialog):
         self.undo_button = ttk.Button(foot, text="Undo this move", command=self._undo,
                                       state="disabled")
         self.undo_button.pack(side=tk.RIGHT, padx=px(6))
+        tip(self.undo_button, buttontips.UNDO_MOVE)
         self.status = ttk.Label(foot, text="Reading...", style="Muted.TLabel")
         self.status.pack(side=tk.LEFT)
         self.tree = ttk.Treeview(self, columns=("when", "what", "status", "verify"),

@@ -20,7 +20,9 @@ from .. import waiting
 from ...core.organizer.lineage import Corrections
 from ...core.organizer.readmodel import ReadModel
 from ..dialogs import bind_escape, focus_first
+from .. import buttontips
 from ..dpi import fit_to_content, px, pxs
+from ..tooltip import tip
 from ..fmt import local_time, play_time
 from ..redact import RedactingTreeview, rtitle, set_label
 from ..themeaware import ThemeRegistry
@@ -162,6 +164,7 @@ class CorrectDialog(tk.Toplevel):
         self.parent_box.pack(side=tk.LEFT)
         self.parent_button = ttk.Button(box, text="Set", command=self.apply_parent)
         self.parent_button.pack(side=tk.LEFT, padx=pxs(8, 0))
+        tip(self.parent_button, buttontips.SET_PARENT)
 
         box = ttk.Labelframe(self, text="Split here", padding=px(8))
         box.pack(fill=tk.X, padx=px(12), pady=pxs(0, 6))
@@ -174,6 +177,7 @@ class CorrectDialog(tk.Toplevel):
         ttk.Entry(row, textvariable=self.split_name, width=30).pack(side=tk.LEFT, padx=px(8))
         self.split_button = ttk.Button(row, text="Split...", command=self.apply_split)
         self.split_button.pack(side=tk.LEFT)
+        tip(self.split_button, buttontips.SPLIT)
 
         box = ttk.Labelframe(self, text="Combine this save file into another", padding=px(8))
         box.pack(fill=tk.X, padx=px(12), pady=pxs(0, 6))
@@ -181,6 +185,7 @@ class CorrectDialog(tk.Toplevel):
         self.combine_box.pack(side=tk.LEFT)
         self.combine_button = ttk.Button(box, text="Combine...", command=self.apply_combine)
         self.combine_button.pack(side=tk.LEFT, padx=pxs(8, 0))
+        tip(self.combine_button, buttontips.COMBINE)
 
         box = ttk.Labelframe(self, text="What you told the app about this save file",
                              padding=px(8))
@@ -190,6 +195,7 @@ class CorrectDialog(tk.Toplevel):
         self.existing.pack(fill=tk.BOTH, expand=True)
         self.undo_button = ttk.Button(box, text="Undo the selected", command=self.undo)
         self.undo_button.pack(anchor="e", pady=pxs(4, 0))
+        tip(self.undo_button, buttontips.UNDO_CORRECTION)
         bottom = ttk.Frame(self, padding=pxs(12, 0, 12, 8))
         bottom.pack(fill=tk.X)
         self.status = ttk.Label(bottom, text="", style="Muted.TLabel", wraplength=px(440))

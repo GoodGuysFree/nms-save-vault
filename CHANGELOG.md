@@ -7,6 +7,10 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- Buttons explain what they do on hover.
+  Every button whose label alone does not say what it does now shows a short explanation when
+  the pointer rests on it: the main window's toolbar, the Organizer, History, Correct, Notes,
+  the vault window and Thin the vault. A greyed-out Organizer button still says why it is off.
 - Clearer messages when another app changes your saves.
   The core's words, as NMS Savecraft and NMS Save Vault both show them: a change NMS
   Savecraft made is called its change, never "a move"; nothing sends you to a command only NMS

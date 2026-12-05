@@ -33,7 +33,8 @@ from ..dpi import px, pxs
 from ..menuhint import bind_menu_hints
 from ..redact import set_label
 from ..themeaware import ThemeRegistry
-from ..tooltip import Tooltip
+from .. import buttontips
+from ..tooltip import Tooltip, tip
 from ..worker import UiWorker
 from .detail import DetailPane
 from .histhooks import HistoryHooks
@@ -178,15 +179,19 @@ class OrganizerView(ttk.Frame):
         self.search_button = ttk.Button(bar, text="Search...", command=self.open_search)
         self.search_button.pack(side=tk.LEFT, padx=pxs(6, 0))
         self.action_why: dict[ttk.Button, str] = {}      # a disabled button's reason (its tooltip)
-        for button in (self.notes_button, self.move_button, self.history_button,
-                       self.compare_button, self.search_button):
+        for button, does in ((self.notes_button, buttontips.NOTES), (self.move_button, buttontips.MOVE),
+                             (self.history_button, buttontips.HISTORY),
+                             (self.compare_button, buttontips.COMPARE),
+                             (self.search_button, buttontips.SEARCH)):
             self.action_why[button] = ""
-            Tooltip(button, lambda _w, _k, b=button: self.action_why.get(b, ""),
+            Tooltip(button, lambda _w, _k, b=button, d=does: self.action_why.get(b, "") or d,
                     key_at=lambda _e: "button")
         self.log_button = ttk.Button(bar, text="Operations...", command=lambda: self.open_log())
         self.log_button.pack(side=tk.LEFT, padx=pxs(6, 0))
+        tip(self.log_button, buttontips.OPERATIONS)
         self.rescan_button = ttk.Button(bar, text="Rescan", command=lambda: self.rescan())
         self.rescan_button.pack(side=tk.RIGHT)
+        tip(self.rescan_button, buttontips.RESCAN)
         self.progress = ttk.Progressbar(bar, mode="indeterminate", length=px(120))
         self.summary = ttk.Label(bar, text="", style="Muted.TLabel", anchor="w")
         self.summary.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=px(10))

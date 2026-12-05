@@ -23,7 +23,8 @@ from ..dpi import px, pxs
 from ..fmt import local_time, play_time
 from ..redact import rtext, set_label
 from ..themeaware import ThemeRegistry
-from ..tooltip import Tooltip
+from .. import buttontips
+from ..tooltip import Tooltip, tip
 from . import factsui
 from .live import NEVER_EMPTIES, refill_text
 from .words import (METHOD_WORDS, NO_BACKUP, NO_BACKUP_TIP, OUTSIDE_ONLY_TIP, PIN_TIP,
@@ -318,6 +319,9 @@ class DetailPane(ttk.Frame):
         self.pin_tip = Tooltip(self.pin_button, lambda _w, _k: PIN_TIP, lambda _e: "pin")
         self.move_button = ttk.Button(self.actions, text="Move to live...", command=self._move)
         self.history_button = ttk.Button(self.actions, text="History...", command=self._history)
+        for button, does in ((self.notes_button, buttontips.NOTES), (self.move_button, buttontips.MOVE),
+                             (self.history_button, buttontips.HISTORY)):
+            tip(button, does)
         self.pages = ttk.Notebook(self)
         self.pages.pack(fill=tk.BOTH, expand=True)
         self.summary_text = self._page("Summary")
@@ -325,11 +329,13 @@ class DetailPane(ttk.Frame):
         facts = ttk.Frame(self.pages)
         self.pages.add(facts, text="Facts")
         self.deep_button = ttk.Button(facts, text="Read deeper detail", command=self._deep)
+        tip(self.deep_button, buttontips.DEEP)
         self.deep_button.pack(side=tk.BOTTOM, anchor="e", pady=pxs(4, 2))
         self.facts_text = self._text(facts)
         notes = ttk.Frame(self.pages)
         self.pages.add(notes, text="Notes")
         self.edit_button = ttk.Button(notes, text="Edit...", command=self._notes)
+        tip(self.edit_button, buttontips.EDIT_NOTES)
         self.edit_button.pack(side=tk.BOTTOM, anchor="e", pady=pxs(4, 2))
         self.notes_text = self._text(notes)
         themed.register(self)
