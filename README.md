@@ -138,3 +138,7 @@ format by Yann Collet), `savedir`, `catalog`, `operations`, `safety`, `slotmap`,
 `locations`, the CLI and the Tkinter GUI — is original to this project. No third-party
 code is vendored, and there are no runtime dependencies (Python standard library only;
 `pytest` is a dev-only tool).
+
+### Bug reports and suggestions
+
+- Rubberduck traveler
