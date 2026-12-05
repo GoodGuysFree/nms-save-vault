@@ -225,6 +225,11 @@ class LiveArea(ttk.Frame):
         self.canvas = tk.Canvas(self, highlightthickness=px(1), borderwidth=0,
                                 takefocus=True, height=px(200), width=px(460))
         self.canvas.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        # Shown only when the lists are taller than the room they get (the details below keep
+        # theirs): packed right of the canvas then.
+        self.scroll = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self._scrolled)
+        self.canvas.bind("<MouseWheel>", self._wheel, add="+")
         self.canvas.bind("<Configure>", lambda _e: self.redraw())
         self.canvas.bind("<Motion>", self._on_motion, add="+")
         self.canvas.bind("<Leave>", lambda _e: self._hover(None), add="+")
@@ -392,7 +397,8 @@ class LiveArea(ttk.Frame):
                             base, bold, small, italic)
         legend_y = head_h + 15 * (row_h + px(2)) + px(8)
         self._draw_legend(px(2), legend_y, used, small)
-        canvas.configure(height=legend_y + small.metrics("linespace") + px(8))
+        tall = legend_y + small.metrics("linespace") + px(8)
+        canvas.configure(height=tall, scrollregion=(0, 0, width, tall), yscrollincrement=row_h)
 
     def _draw_list(self, source, x0, x1, row_h, head_h, wide, used, base, bold, small,
                    italic) -> None:
@@ -530,7 +536,46 @@ class LiveArea(ttk.Frame):
             self.selected_pid = pid
             self.redraw()
 
+    def _scrolled(self, first: str, last: str) -> None:
+        """The scrollbar follows the canvas, and shows only while part of the lists is out of
+        view."""
+        self.scroll.set(first, last)
+        needed = float(first) > 0.0 or float(last) < 1.0
+        if needed and not self.scroll.winfo_ismapped():
+            self.scroll.pack(side=tk.RIGHT, fill=tk.Y, before=self.canvas)
+        elif not needed and self.scroll.winfo_ismapped():
+            self.scroll.pack_forget()
+
+    def _wheel(self, event) -> None:
+        if self.scroll.winfo_ismapped():
+            self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+
+    def _see(self, token: str) -> None:
+        """Scroll the lists so the slot ``token`` is in view (the keyboard's focus moved)."""
+        drawn = self.drawn.get(token)
+        if drawn is None or not self.scroll.winfo_ismapped():
+            return
+        _x0, y0, _x1, y1 = drawn.box
+        top = self.scrolled_by()
+        bottom = top + self.canvas.winfo_height()
+        tall = float(self.canvas.cget("height")) or 1.0
+        if y0 < top:
+            self.canvas.yview_moveto(y0 / tall)
+        elif y1 > bottom:
+            self.canvas.yview_moveto(max(0.0, y1 - self.canvas.winfo_height()) / tall)
+
+    def scrolled_by(self) -> float:
+        """How far down the lists are scrolled, in canvas pixels (0: not scrolled)."""
+        try:
+            region = str(self.canvas.cget("scrollregion")).split()
+            tall = float(region[3]) if len(region) == 4 else 0.0
+            return float(self.canvas.yview()[0]) * tall
+        except (tk.TclError, ValueError, IndexError):
+            return 0.0
+
     def token_at(self, x: float, y: float) -> str | None:
+        """The slot at a point of the canvas window (an event's x and y), scrolled or not."""
+        y = y + self.scrolled_by()
         for token, drawn in self.drawn.items():
             x0, y0, x1, y1 = drawn.box
             if x0 <= x <= x1 and y0 <= y <= y1:
@@ -577,7 +622,7 @@ class LiveArea(ttk.Frame):
             return None
         x0, y0, x1, y1 = self.drawn[token].box
         return (token, self.canvas.winfo_rootx() + int(x0 + px(40)),
-                self.canvas.winfo_rooty() + int((y0 + y1) / 2))
+                self.canvas.winfo_rooty() + int((y0 + y1) / 2 - self.scrolled_by()))
 
     def _on_menu_key(self, _event=None) -> str:
         """Shift+F10 / the Menu key: the same menu as the right click, at the focused slot."""
@@ -603,6 +648,7 @@ class LiveArea(ttk.Frame):
         else:
             index = min(max(0, order.index(self.focus_token) + step), len(order) - 1)
         self.select_slot(order[index])
+        self._see(order[index])
 
     def _tip(self, token: str) -> str:
         drawn = self.drawn.get(token)

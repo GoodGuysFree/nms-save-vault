@@ -462,6 +462,12 @@ class RecoveryDialog(_Dialog):
         self.apply_buttons[item.op_id].state(["!disabled"])
 
 
+#: The Empty slot window's first words, large (GGF 2026-12-05).
+SAFE_TITLE = "You are safe! I cannot empty a slot."
+SAFE_TEXT = ("Nothing in this window changes your saves. If you want {label} empty, these are "
+             "the steps to do it yourself; most players never need them.")
+
+
 class StepsWindow(_Dialog):
     """"Empty this slot": the app never does it (F8); these are the owner's own steps, with
     the warning that Steam Cloud or Xbox sync may fill the slot again."""
@@ -473,8 +479,12 @@ class StepsWindow(_Dialog):
         pad = px(10)
         body = ttk.Frame(self, padding=pad)
         body.pack(fill=tk.BOTH, expand=True)
-        ttk.Label(body, text=f"Empty {guide.label}", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(body, text="The app never empties a slot. To do it yourself:",
+        # First and large: nothing here touches a save (a tester was scared by the steps,
+        # 2026-12-05; GGF: start with "You are safe! I cannot empty a slot...").
+        ttk.Label(body, text=SAFE_TITLE, style="Title.TLabel").pack(anchor="w")
+        ttk.Label(body, text=SAFE_TEXT.format(label=guide.label), wraplength=px(480),
+                  justify="left").pack(anchor="w", pady=pxs(2, 8))
+        ttk.Label(body, text=f"To empty {guide.label} yourself:",
                   style="Muted.TLabel").pack(anchor="w", pady=pxs(0, 6))
         if guide.occupied:
             text = ("What is in it is already in the vault." if guide.durable else

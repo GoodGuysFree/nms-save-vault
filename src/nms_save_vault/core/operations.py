@@ -745,6 +745,41 @@ def format_duration(seconds: int) -> str:
 # --- feature 3: import -------------------------------------------------------
 
 
+def export_entry(vault: Vault, entry: CatalogEntry, dest: str | Path) -> int:
+    """Copy a backup (a full backup, snapshot or extract) out of the vault as plain save files
+    into ``dest``: an empty or absent folder outside the vault and the game's save folders.
+    Every file is checked after it is written; nothing in the vault or a live folder changes.
+    Returns the number of files written. Refused (OperationError) where it may not go."""
+    import hashlib
+
+    from .store import classic as store_classic
+    from .store.errors import StoreError
+    from .store.materialize import BAD_DESTINATION, check_destination
+
+    dest = Path(dest)
+    try:
+        if not getattr(entry, "path", ""):                   # a version-store entry
+            store = store_classic.store_of(vault, start_new=False)
+            if store is None or not store.has_entry(entry.id):
+                raise OperationError(f"The backup '{entry.id}' is not in the vault.")
+            return store.export_entry(entry.id, dest).files
+        src = Path(entry.path)                               # an old vault's backup folder
+        from . import discover
+        check_destination(dest, refuse_inside=(Path(vault.root), src),
+                          live=discover.live_folders(discover.all_live_paths(None)))
+    except StoreError as exc:
+        raise OperationError(BAD_DESTINATION if str(exc) == BAD_DESTINATION else str(exc)) from exc
+    files = sorted(p for p in src.rglob("*") if p.is_file())
+    for path in files:
+        target = dest / path.relative_to(src)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+        if hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(path.read_bytes()).digest():
+            raise OperationError(f"{target.name} did not copy whole; the export in {dest} is "
+                                 "not complete.")
+    return len(files)
+
+
 def import_backup(
     vault: Vault, path: Path, label: str = "", copy_into_vault: bool = False,
     warnings: list[str] | None = None,
