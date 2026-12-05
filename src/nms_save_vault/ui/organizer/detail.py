@@ -288,6 +288,11 @@ def notes_text(model: ReadModel, pid: str, head: str | None = None) -> list[Segm
 # --- the widget --------------------------------------------------------------------------
 
 
+#: The lines a details page always shows, however small the window: it asks for these and gets
+#: any room to spare (the live lists scroll instead).
+PAGE_LINES = 6
+
+
 class DetailPane(ttk.Frame):
     def __init__(self, master, *, themed: ThemeRegistry,
                  on_link: Callable[[str, str], None] | None = None,
@@ -347,7 +352,7 @@ class DetailPane(ttk.Frame):
         return self._text(frame)
 
     def _text(self, parent) -> tk.Text:
-        text = tk.Text(parent, wrap="word", height=12, relief="flat", borderwidth=0,
+        text = tk.Text(parent, wrap="word", height=PAGE_LINES, relief="flat", borderwidth=0,
                        highlightthickness=0, padx=px(10), pady=px(8), cursor="arrow",
                        font="TkDefaultFont", tabs=(px(96),), spacing1=px(1), spacing3=px(1))
         bar = ttk.Scrollbar(parent, orient=tk.VERTICAL, command=text.yview)

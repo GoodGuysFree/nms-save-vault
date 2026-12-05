@@ -11,6 +11,17 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
   Every button whose label alone does not say what it does now shows a short explanation when
   the pointer rests on it: the main window's toolbar, the Organizer, History, Correct, Notes,
   the vault window and Thin the vault. A greyed-out Organizer button still says why it is off.
+  Hover texts wrap and stay on the screen; a long one near the edge no longer runs off it.
+- Export a backup out of the vault.
+  File > Export a backup... (and Export... beside Import...) copies the selected backup out of
+  the vault as plain save files into a folder you pick. Every file is checked after it is
+  written; nothing in the vault or your save folders changes.
+- The details stay readable in a smaller window.
+  The Organizer's details keep a few lines of each page however small the window; the live
+  lists scroll instead of pushing them down to one line.
+- Empty slot starts with: you are safe.
+  The window that shows how to empty a slot yourself now opens, in large letters, with "You
+  are safe! I cannot empty a slot.": nothing in it changes your saves.
 - Clearer messages when another app changes your saves.
   The core's words, as NMS Savecraft and NMS Save Vault both show them: a change NMS
   Savecraft made is called its change, never "a move"; nothing sends you to a command only NMS

@@ -16,6 +16,8 @@ CLASSIC = {
                               "What the slot held is kept in the vault first.",
     "Import...": "Add a save-folder backup you made yourself: copied into the vault, or listed "
                  "where it is.",
+    "Export...": "Copy the selected backup out of the vault, as plain save files, into a folder "
+                 "you pick. Nothing in the vault or your save folders changes.",
     "Play time...": "Your play time, one row per playthrough, across every save the app can "
                     "see.",
     "Rescan": "Look for save folders again (a new account, GOG) and add any new one.",

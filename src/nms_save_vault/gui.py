@@ -637,6 +637,7 @@ class App(tk.Tk):
         file.add_command(label="Restore whole folder from a backup...", command=self.on_restore,
                          underline=0)
         file.add_command(label="Import...", command=self.on_import, underline=0)
+        file.add_command(label="Export a backup...", command=self.on_export, underline=0)
         file.add_command(label="Discover backups", command=self.on_discover, underline=0)
         file.add_separator()
         file.add_command(label=CHOOSE_VAULT_LABEL, command=self.on_choose_vault, underline=7)
@@ -1203,6 +1204,7 @@ class App(tk.Tk):
             ("Copy into live slot...", self.on_copy_slot),
             ("Promote", self.on_promote),
             ("Import...", self.on_import),
+            ("Export...", self.on_export),
             ("Play time...", self.on_playtime),
             ("Rescan", self.on_rescan),
             ("Discover", self.on_discover),
@@ -2971,6 +2973,27 @@ class App(tk.Tk):
             return
         other = "B" if slot.member_loaded == "A" else "A"
         self.organizer_view.run_plan("Promote", plan_promote, slot.target, other)
+
+    def on_export(self, target: dict | None = None) -> None:
+        """Copy the selected backup out of the vault as plain save files, into a new folder
+        (named after the backup) in a folder the owner picks (a tester, 2026-12-05: "There is
+        an import but not a clear export action"). Nothing in the vault or a live folder
+        changes; every file is checked after it is written."""
+        sel = target or self._selected()
+        if not sel or sel.get("type") != "entry":
+            _showinfo("Select a backup",
+                      "Select a backup - one of the top-level rows in the BACKUPS pane - then "
+                      "press Export... to copy it out of the vault as plain save files.")
+            return
+        entry = sel["entry"]
+        parent = filedialog.askdirectory(title="Export the backup into this folder")
+        if not parent:
+            return
+        dest = Path(parent) / entry.id
+        self._run(lambda _force: ops.export_entry(self.vault, entry, dest),
+                  success=f"Exported '{entry.id}' as plain save files into:\n{dest}\n\n"
+                          "Every file was checked after it was written.",
+                  message="Exporting - please wait...")
 
     def on_import(self) -> None:
         folder = filedialog.askdirectory(title="Select a save-folder backup to import")

@@ -217,8 +217,10 @@ class OrganizerView(ttk.Frame):
         right = ttk.Frame(panes)
         panes.add(self.table, weight=3)
         panes.add(right, weight=2)
-        # The live lists keep their full height (15 slots and the legend); the detail pane
-        # takes what is left.
+        # The details pane is placed first (from the bottom), so it always keeps its own height
+        # (a few lines of each page) and takes any room to spare; the live lists keep their
+        # full height (15 slots and the legend) when the window has it, and scroll when it has
+        # not (a tester's screenshot, 2026-12-05: the details were one line high).
         self.live = LiveArea(right, themed=self.themed, prefs=self.prefs,
                              save_prefs=self.save_prefs, on_slot=self._slot_clicked,
                              on_activate=self._slot_activated, on_context=self._slot_context)
@@ -227,7 +229,8 @@ class OrganizerView(ttk.Frame):
                                  on_notes=self.open_notes_for, on_pin=self._pin,
                                  on_move=self.open_move_for, on_deep=self.read_deep,
                                  on_history=self.open_history_for)
-        self.detail.pack(side=tk.TOP, fill=tk.BOTH, expand=True, pady=pxs(8, 0))
+        self.detail.pack(side=tk.BOTTOM, fill=tk.BOTH, expand=True, pady=pxs(8, 0),
+                         before=self.live)
         self._drag = None
         self._dragging = False
         self._bind_drag()

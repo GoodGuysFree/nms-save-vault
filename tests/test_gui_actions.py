@@ -627,7 +627,7 @@ def test_the_toolbar_wraps_so_every_button_stays_reachable_when_zoomed(app):
         app.state.font_scale = 1.2
         app._apply_theme()
         app.update_idletasks()
-        assert len(app.toolbar.buttons) == 14
+        assert len(app.toolbar.buttons) == 15
         assert "Undo" in [b.cget("text") for b in app.toolbar.buttons]
         for width in (1000, 400):
             app.toolbar.reflow(width)
@@ -897,6 +897,7 @@ def test_the_menu_bar_reaches_every_toolbar_action(app):
         "Copy into live slot...": "Copy into a live slot...",
         "Promote": "Promote",
         "Import...": "Import...",
+        "Export...": "Export a backup...",
         "Play time...": "Play time...",
         "Rescan": "Rescan live folders",
         "Discover": "Discover backups",
