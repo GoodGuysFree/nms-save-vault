@@ -13,7 +13,9 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
+from .. import buttontips
 from ..dpi import px, pxs
+from ..tooltip import tip
 from ..fmt import local_time, play_time
 from ..redact import set_label
 
@@ -186,6 +188,8 @@ class IndexStrip(ttk.Frame):
         self.cancel_button.pack(side=tk.RIGHT)
         self.pause_button = ttk.Button(self, text="Pause", command=self._pause)
         self.pause_button.pack(side=tk.RIGHT, padx=px(4))
+        tip(self.pause_button, buttontips.FACTS_PAUSE)
+        tip(self.cancel_button, buttontips.FACTS_CANCEL)
         self.shown = False
 
     def start(self) -> None:

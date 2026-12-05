@@ -18,6 +18,14 @@ from .redact import shown
 TOOLTIP_STYLE = {"background": "#ffffe0", "foreground": "#1a1a1a", "border": "#9a9a7a"}
 
 
+def tip(widget, text: str | Callable[[], str]) -> "Tooltip":
+    """Hover text for a button (or any plain widget): ``text``, or what ``text()`` says when
+    the pointer rests on it ('' shows nothing)."""
+    def read() -> str:
+        return text() if callable(text) else text
+    return Tooltip(widget, lambda _w, _k: read(), key_at=lambda _e: "tip")
+
+
 class Tooltip:
     DELAY_MS = 450
 
@@ -25,6 +33,7 @@ class Tooltip:
                  key_at: Callable[[tk.Event], str | None] | None = None) -> None:
         self.widget = widget
         self.tree = widget          # the name the classic panes use
+        widget.hover_tip = self     # what a test (and a reader) finds on the widget
         self.text_for = text_for
         self.key_at = key_at or (lambda event: widget.identify_row(event.y))
         self.window: tk.Toplevel | None = None

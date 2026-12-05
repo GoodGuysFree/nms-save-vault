@@ -37,7 +37,8 @@ from .ui.fmt import play_time as _fmt_play
 from .ui.redact import RedactingTreeview
 from .ui.menubar import MenuStrip
 from .ui.menuhint import bind_menu_hints
-from .ui.tooltip import TOOLTIP_STYLE, Tooltip
+from .ui import buttontips
+from .ui.tooltip import TOOLTIP_STYLE, Tooltip, tip
 from .ui.organizer.words import (FREE_OLD_TIP, PIN_LABEL, PIN_MARK, PROMOTE_TIP,
                                  SLOT_MARKERS_TIP, UNPIN_LABEL, VAULT_UPGRADE_TIP)
 from .ui.organizer.ops import OpsLogWindow, PlanDialog, StepsWindow
@@ -1213,6 +1214,8 @@ class App(tk.Tk):
             button = self.toolbar.add(text, cmd)
             if text == "Promote":
                 self.promote_tip = Tooltip(button, lambda _w, _k: PROMOTE_TIP, lambda _e: "promote")
+            elif text in buttontips.CLASSIC:
+                tip(button, buttontips.CLASSIC[text])
 
         controls = ttk.Frame(parent)
         controls.pack(side=tk.TOP, fill=tk.X, padx=px(6), pady=pxs(0, 4))
@@ -1252,6 +1255,7 @@ class App(tk.Tk):
         # Packed right to left first, so a narrow window narrows the save-file list, not these.
         self.thin_button = ttk.Button(filter_row, text=THIN_LABEL, command=self.on_thin)
         self.thin_button.pack(side=tk.RIGHT)
+        tip(self.thin_button, buttontips.THIN)
         self.pin_var = tk.StringVar(value=ALL_PINS)
         self.pin_combo = ttk.Combobox(
             filter_row, textvariable=self.pin_var, state="readonly", width=14,
@@ -3516,7 +3520,9 @@ class CopySlotDialog(tk.Toplevel):
         frame.pack(fill=tk.X, padx=px(14), pady=pxs(12, 6))
         self.source_var = tk.StringVar()
         # The button first: a long caption is then what gets cut, never the button.
-        ttk.Button(frame, text="Change...", command=self._choose_source).pack(side=tk.RIGHT)
+        change = ttk.Button(frame, text="Change...", command=self._choose_source)
+        change.pack(side=tk.RIGHT)
+        tip(change, buttontips.COPY_FROM)
         ttk.Label(frame, textvariable=self.source_var, anchor="w").pack(
             side=tk.LEFT, fill=tk.X, expand=True
         )

@@ -21,7 +21,9 @@ from types import SimpleNamespace
 from ..core.operations import OperationError
 from ..core.store import thinning
 from .dialogs import cap_minsize, focus_first, place_over, tab_last
+from . import buttontips
 from .dpi import fit_to_content, px, pxs
+from .tooltip import tip
 from .organizer.ops import _Dialog
 from .redact import RedactingTreeview, set_label
 from .themeaware import ThemeRegistry
@@ -169,6 +171,7 @@ class ThinWindow(_Dialog):
         self.cancel_button = ttk.Button(foot, text="Cancel", command=self.cancel)
         self.cancel_button.pack(side=tk.RIGHT)
         self.delete_button = ttk.Button(foot, text=delete_text(0, 0), command=self.delete)
+        tip(self.delete_button, buttontips.THIN_DELETE)
         self.status = ttk.Label(foot, text="Reading the vault...", style="Muted.TLabel")
         self.status.pack(side=tk.LEFT)
         self.bar = ttk.Progressbar(foot, mode="determinate", length=px(200))

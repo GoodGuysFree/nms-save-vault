@@ -28,7 +28,9 @@ from ...core.organizer.locator import Location
 from ...core.organizer.model import LiveRef, StoreRef, platform_letter, platform_name
 from ...core.organizer.readmodel import BoardSlot, ReadModel
 from ..dialogs import bind_escape, cap_minsize, focus_first, keep_on_screen, tab_last
+from .. import buttontips
 from ..dpi import px, pxs
+from ..tooltip import tip
 from ..fmt import local_time, play_time
 from ..redact import rtext, rtitle, set_label, shown
 from ..themeaware import ThemeRegistry
@@ -186,6 +188,7 @@ class MoveDialog(tk.Toplevel):
         self.status = ttk.Label(foot, text="", style="Muted.TLabel", anchor="w")
         self.bar = ttk.Progressbar(foot, mode="determinate", length=px(200))
         self.recover_button = ttk.Button(foot, text="Recover...", command=self._recover)
+        tip(self.recover_button, buttontips.RECOVER)
         ttk.Label(foot, text="Note for this move (optional):").pack(side=tk.LEFT)
         self.note_var = tk.StringVar()
         self.note = ttk.Entry(foot, textvariable=self.note_var, width=30)

@@ -26,7 +26,10 @@ from ...core.store import (
 from ...core.store import rollback, upgrade
 from ...core.store.migrate import fold_failed, fold_pending, unfolded
 from ..dialogs import cap_minsize, keep_on_screen
+from .. import buttontips
 from ..dpi import px, pxs
+from ..tooltip import tip
+from .words import VAULT_UPGRADE_TIP
 from ..redact import set_label, shown
 from ..themeaware import ThemeRegistry
 from ..worker import UiWorker, weak
@@ -269,6 +272,7 @@ class VaultWindow(_Dialog):
         self.confirm_var.set(False)
         self.upgrade_button = ttk.Button(self.body, text="Upgrade the vault", command=self.upgrade)
         self.upgrade_button.pack(anchor="w", pady=px(4))
+        tip(self.upgrade_button, VAULT_UPGRADE_TIP)
         self._update_buttons()
 
     def _render_store(self, s) -> None:
@@ -299,6 +303,7 @@ class VaultWindow(_Dialog):
                                  else "Read the old backups into the store"),
                 command=self.fold)
             self.fold_button.pack(anchor="w", pady=px(4))
+            tip(self.fold_button, buttontips.FOLD)
         if s.fold_failed:
             self._text("These old backups stay as folders (they could not be read in): "
                        + "; ".join(f"{k} ({why})" for k, why in s.fold_failed))
@@ -323,9 +328,11 @@ class VaultWindow(_Dialog):
             self.copy_button = ttk.Button(box, text="Copy the ticked folders in",
                                           command=self.copy_selected)
             self.copy_button.pack(anchor="w", pady=px(4))
+            tip(self.copy_button, buttontips.COPY_FOLDERS)
         self.undo_button = ttk.Button(self.body, text="Undo the vault upgrade...",
                                       command=self.plan_undo)
         self.undo_button.pack(anchor="w", pady=pxs(10, 2))
+        tip(self.undo_button, buttontips.UNDO_UPGRADE)
         if s.new_vault:
             self.undo_button.state(["disabled"])
             self._text(rollback.NEW_VAULT_TEXT)
