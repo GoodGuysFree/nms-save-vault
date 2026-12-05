@@ -11,11 +11,42 @@ import tkinter as tk
 from collections.abc import Callable
 
 from .. import theme
+from ..core import platform
 from .dpi import px
 from .redact import shown
 
 # Tooltip colours; the theme swaps these so hover text stays readable in dark mode.
 TOOLTIP_STYLE = {"background": "#ffffe0", "foreground": "#1a1a1a", "border": "#9a9a7a"}
+
+#: The widest a hover text gets (design pixels): a longer line wraps, so it never runs off the
+#: screen (a tester's screenshot, 2026-12-05).
+WRAP = 440
+
+
+def placed(pointer: tuple[int, int], size: tuple[int, int],
+           area: tuple[int, int, int, int], offset: tuple[int, int]) -> tuple[int, int]:
+    """Where a hover box of ``size`` goes: below and right of the ``pointer`` by ``offset``,
+    left of it when it would run past the right edge of ``area`` (left, top, right, bottom),
+    above it when it would run past the bottom, and never outside ``area``."""
+    (x, y), (w, h), (left, top, right, bottom), (ox, oy) = pointer, size, area, offset
+    gx = x + ox
+    if gx + w > right:
+        gx = x - ox - w
+    gy = y + oy
+    if gy + h > bottom:
+        gy = y - oy // 2 - h
+    gx = max(left, min(gx, right - w))
+    gy = max(top, min(gy, bottom - h))
+    return gx, gy
+
+
+def monitor_area(widget, x: int, y: int) -> tuple[int, int, int, int]:
+    """The work area (left, top, right, bottom) of the monitor the point is on (without the
+    taskbar where the system says it: :func:`platform.monitor_work_area`); else the screen."""
+    area = platform.monitor_work_area(x, y)
+    if area is not None:
+        return area
+    return 0, 0, int(widget.winfo_screenwidth()), int(widget.winfo_screenheight())
 
 
 def tip(widget, text: str | Callable[[], str]) -> "Tooltip":
@@ -89,8 +120,12 @@ class Tooltip:
             padx=px(8),
             pady=px(6),
             font=theme.TIP_FONT,
+            wraplength=px(WRAP),
         ).pack()
-        self.window.wm_geometry(f"+{x + px(16)}+{y + px(18)}")
+        self.window.update_idletasks()
+        size = (self.window.winfo_reqwidth(), self.window.winfo_reqheight())
+        gx, gy = placed((x, y), size, monitor_area(self.widget, x, y), (px(16), px(18)))
+        self.window.wm_geometry(f"+{gx}+{gy}")
 
     def hide(self, _event=None) -> None:
         self.row = None
