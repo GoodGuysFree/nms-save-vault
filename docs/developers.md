@@ -26,10 +26,18 @@ uv run nmsvault-cli status            # the command line
 
 ```pwsh
 uv run pytest                         # serial, about 7 minutes
-uv run --extra dev pytest -n auto     # parallel, about a minute
+uv run --extra dev pytest -n auto     # parallel (at most four workers), about two minutes
 uv run pytest -m slow                 # the long ones: a read-only smoke test on real data, time budget
 uv run pytest -m killtest             # the kill tests (required before a release)
 ```
+
+On Windows, run them on a hidden desktop, so the hundreds of windows the tests open never
+flash on yours or take the keyboard: `uv run python tools/hidden_desktop.py uv run --extra dev
+pytest -n auto` (`--check` tries one window there). Whatever it starts runs at idle priority.
+A run uses at most four workers whatever `-n` says (`NMSVAULT_TEST_WORKERS` sets another
+number) and leaves one of the fastest CPU cores free (`tests/cpu_share.py`): each window takes
+the window manager's lock that your mouse and keyboard wait on too, so the number of workers is
+what keeps the desktop usable.
 
 The tests never touch your own folders. Each one points `%LOCALAPPDATA%`, `%APPDATA%`, `HOME`,
 the XDG folders and the install folder at temporary folders, and any write under the real ones
