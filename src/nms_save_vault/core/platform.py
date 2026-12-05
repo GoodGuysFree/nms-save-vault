@@ -307,3 +307,32 @@ def index_execution_policy(host: Host, *, portable_kit: bool, cpu_count: int | N
     else:
         workers = min(8, max(1, int(setting)))
     return ExecutionPolicy("processes", workers, workers >= 3)
+
+
+def monitor_work_area(x: int, y: int) -> tuple[int, int, int, int] | None:
+    """The work area (left, top, right, bottom, in pixels) of the monitor nearest the screen
+    point, without the taskbar: Windows only; None elsewhere or when the system does not say
+    (a hover text is then kept on the whole screen)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _Info(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                        ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+        user32 = ctypes.windll.user32
+        user32.MonitorFromPoint.restype = wintypes.HMONITOR
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        monitor = user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), 2)   # the nearest
+        info = _Info()
+        info.cbSize = ctypes.sizeof(_Info)
+        if monitor and user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            r = info.rcWork
+            if r.right > r.left and r.bottom > r.top:
+                return int(r.left), int(r.top), int(r.right), int(r.bottom)
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None
