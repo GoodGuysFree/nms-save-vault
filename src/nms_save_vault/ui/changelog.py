@@ -87,6 +87,43 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.6.9 - 2026-12-05
+
+- Buttons explain what they do on hover.
+  Every button whose label alone does not say what it does now shows a short explanation when
+  the pointer rests on it: the main window's toolbar, the Organizer, History, Correct, Notes,
+  the vault window and Thin the vault. A greyed-out Organizer button still says why it is off.
+  Hover texts wrap and stay on the screen; a long one near the edge no longer runs off it.
+- Export a backup out of the vault.
+  File > Export a backup... (and Export... beside Import...) copies the selected backup out of
+  the vault as plain save files into a folder you pick. Every file is checked after it is
+  written; nothing in the vault or your save folders changes.
+- The details stay readable in a smaller window.
+  The Organizer's details keep a few lines of each page however small the window; the live
+  lists scroll instead of pushing them down to one line.
+- Empty slot starts with: you are safe.
+  The window that shows how to empty a slot yourself now opens, in large letters, with "You
+  are safe! I cannot empty a slot.": nothing in it changes your saves.
+- Apps sharing the vault can back up and zip your saves.
+  The core library lets an app such as NMS Savecraft make a full backup of every live save
+  folder into the vault, as File > Back up all live folders now does (`back_up_live()`), and
+  one zip of them outside the vault, each file checked in it (`zip_live_folders()`). Both
+  only read your save folders. Additive: the core's API version stays 1.
+- Clearer messages when another app changes your saves.
+  The core's words, as NMS Savecraft and NMS Save Vault both show them: a change NMS
+  Savecraft made is called its change, never "a move"; nothing sends you to a command only NMS
+  Save Vault has; each note about a slot names the slot (and which cloud has not uploaded it);
+  "Leave it" says what it leaves; the vault's trouble is said as it is (not connected, newer,
+  read-only), never "damaged" as a guess; and an edit no longer asks about pins or expeditions,
+  as the save never leaves its slot. The codes apps key on are unchanged. First released as
+  core 0.6.8.1.
+- A squadron pilot stays itself when its traits change.
+  A pilot is now known by its NPC and its ship, as the game tells them apart; its traits and
+  class are details of it. So when NMS Savecraft changes a pilot's traits or class, the vault
+  shows the same pilot changed, not one removed and another added, and it stays linked across
+  saves. Apps that keep the core's asset keys read every save again once (`INDEX_VERSION` 3).
+  First released as core 0.6.8.2.
+
 ## 0.6.8 - 2026-12-04
 
 - Untested game versions now warn instead of refusing.
