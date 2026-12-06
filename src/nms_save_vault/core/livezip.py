@@ -14,11 +14,15 @@ import os
 import secrets
 import time
 import zipfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import discover, formats, savedir
+
+
+#: The zip's folder for the asset storage's files (a save folder's is "<platform> - <folder>").
+STORAGE_TOP = "Storage"
 
 
 class LiveZipError(Exception):
@@ -33,7 +37,8 @@ class LiveZipError(Exception):
 @dataclass(frozen=True)
 class LiveZip:
     """What :func:`zip_live_folders` wrote: the zip, its top-level folders (one per save
-    folder), how many files and how many bytes (before compression)."""
+    folder, then ``Storage`` when the asset storage went in), how many files and how many bytes
+    (before compression)."""
     path: Path
     folders: tuple[str, ...]
     files: int
@@ -43,12 +48,14 @@ class LiveZip:
 def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
                      vault_root: str | Path, live_roots: Iterable[str | Path] = (),
                      progress: Callable[[int, int], None] | None = None,
-                     replace: bool = False) -> LiveZip:
+                     replace: bool = False,
+                     storage: Sequence[tuple[str, bytes, int]] = ()) -> LiveZip:
     """Zip every file of each of ``folders`` (a folder named twice once) into ``dest_zip``.
     Refused: a destination inside the vault (``vault_root``) or inside a live save folder
     (``folders``, ``live_roots`` and their Xbox sync twins), a destination that is a folder, an
     existing file unless ``replace``, a save folder that is not a folder. ``progress(done,
-    total)`` is called after each file."""
+    total)`` is called after each file. ``storage``: the asset storage's files, already read
+    (name, bytes, mtime_ns), go under ``Storage/``."""
     dest = Path(dest_zip)
     sources = _unique(Path(f) for f in folders)
     if not sources:
@@ -74,7 +81,7 @@ def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
     except OSError as exc:
         raise LiveZipError(f"A save folder could not be read ({exc.strerror or exc}).",
                            refused=False) from exc
-    total = sum(len(files) for _f, _n, files in listed)
+    total = sum(len(files) for _f, _n, files in listed) + len(storage)
     dest.parent.mkdir(parents=True, exist_ok=True)
     temp = dest.with_name(f"{dest.name}.{secrets.token_hex(4)}.part")
     written: list[tuple[str, bytes]] = []
@@ -92,6 +99,15 @@ def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
                     size += len(data)
                     if progress is not None:
                         progress(len(written), total)
+            for item, data, mtime_ns in storage:
+                arcname = f"{STORAGE_TOP}/{item}"
+                info = zipfile.ZipInfo(arcname, _time_of(mtime_ns / 1e9))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                out.writestr(info, data)
+                written.append((arcname, hashlib.sha256(data).digest()))
+                size += len(data)
+                if progress is not None:
+                    progress(len(written), total)
         with zipfile.ZipFile(temp) as check:            # every file reads back as it was read
             for arcname, digest in written:
                 if hashlib.sha256(check.read(arcname)).digest() != digest:
@@ -111,7 +127,8 @@ def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
     except BaseException:
         _remove(temp)
         raise
-    return LiveZip(dest, tuple(names), len(written), size)
+    tops = (*names, STORAGE_TOP) if storage else tuple(names)
+    return LiveZip(dest, tops, len(written), size)
 
 
 def _unique(paths: Iterable[Path]) -> list[Path]:
@@ -141,7 +158,11 @@ def _top_names(folders: list[Path]) -> list[str]:
 
 def _zip_time(path: Path) -> tuple[int, int, int, int, int, int]:
     """The file's time as a zip keeps it (from 1980 on)."""
-    return time.localtime(max(path.stat().st_mtime, 315532800 + 86400))[:6]
+    return _time_of(path.stat().st_mtime)
+
+
+def _time_of(seconds: float) -> tuple[int, int, int, int, int, int]:
+    return time.localtime(max(seconds, 315532800 + 86400))[:6]
 
 
 def _inside(path: Path, root: Path) -> bool:

@@ -32,13 +32,17 @@ import logging
 import os
 import threading
 import typing
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
 from . import accountdata, discover, gameversion, locations, safety, savedir, state
 from .livezip import LiveZip, LiveZipError
+from . import storage as _storage
+from .storage import (StorageBusy, StorageCopy, StorageError, StorageFile, StorageRestore,
+                      StorageSummary)
 from . import platform as hostmod
 from .appinfo import CORE_VERSION, VAULT, AppIdentity, app_of, current, is_stamp, set_app
 from .index.extract import CtxInput, SaveInput, contexts_of
@@ -124,6 +128,10 @@ __all__ = [
     "writes_open",
     # the user's own copies: a full backup of the live folders into the vault, a zip outside it
     "LiveBackup", "LiveZip", "LiveZipError", "back_up_live", "zip_live_folders",
+    # the asset storage in the vault (an app's parked items, one file each) and its dated copies
+    "StorageBusy", "StorageCopy", "StorageError", "StorageFile", "StorageRestore",
+    "StorageSummary", "copy_storage", "restore_storage", "storage_copies", "storage_dir",
+    "storage_lock", "storage_summary",
     "vault_stamp",
     # the saves on disk
     "MemberView", "SaveDirView", "SlotView", "platform_of", "scan_save_dir",
@@ -273,24 +281,30 @@ def live_save_dirs() -> list[Path]:
 @dataclass(frozen=True)
 class LiveBackup:
     """What :func:`back_up_live` did with one live save folder: the id of the full backup it
-    made (``entry_id``), else why not: ``skipped`` (it holds no saves) or ``error``."""
+    made (``entry_id``), else why not: ``skipped`` (it holds no saves) or ``error``. The last
+    one is the asset storage when ``storage`` is True: ``folder`` is :func:`storage_dir`,
+    ``entry_id`` the id of the copy made (:func:`storage_copies`), ``skipped`` when it did not
+    change since the last copy."""
     folder: Path
     entry_id: str | None
     skipped: str
     error: str
+    storage: bool = False
 
 
 def back_up_live(vault_root: str | Path | None, folders: Iterable[str | Path], *,
-                 label: str = "", warnings: list[str] | None = None) -> list[LiveBackup]:
+                 label: str = "", warnings: list[str] | None = None,
+                 include_storage: bool = True) -> list[LiveBackup]:
     """A full backup of each live save folder (Steam, GOG, an Xbox account's) into the vault
     at ``vault_root`` (None: :func:`vault_dir`), as NMS Save Vault's File > Back up all live
     folders now makes them: one after another, a folder named twice once, one without saves
     skipped, one that fails reported while the others still go. ``label`` names each backup;
     ``warnings`` collects what the user should see. The live folders are only read; the
-    vault's lock keeps this apart from every other write to it, by any app. Call
-    :func:`set_app` first. Raises :class:`StoreUnavailable` (no vault there: its drive not
-    connected), :class:`StoreNotUpgraded` or :class:`StoreTooNew` as :func:`open_live`
-    does."""
+    vault's lock keeps this apart from every other write to it, by any app. With
+    ``include_storage`` a dated copy of the asset storage is made too (:func:`copy_storage`),
+    reported last, when the vault has a storage. Call :func:`set_app` first. Raises
+    :class:`StoreUnavailable` (no vault there: its drive not connected),
+    :class:`StoreNotUpgraded` or :class:`StoreTooNew` as :func:`open_live` does."""
     if current().name == VAULT:
         raise ValueError("name the app with set_app() before writing")
     root = Path(vault_root) if vault_root is not None else vault_dir()
@@ -302,14 +316,29 @@ def back_up_live(vault_root: str | Path | None, folders: Iterable[str | Path], *
 
     done = operations.back_up_folders(Vault(root), [Path(f) for f in folders],
                                       label_for=lambda _folder: label, warnings=warnings)
-    return [LiveBackup(d.folder, d.entry.id if d.entry is not None else None, d.skipped,
-                       d.error) for d in done]
+    out = [LiveBackup(d.folder, d.entry.id if d.entry is not None else None, d.skipped,
+                      d.error) for d in done]
+    if include_storage and (root / _storage.STORAGE_DIR).is_dir():
+        out.append(_storage_backup(root, label))
+    return out
+
+
+def _storage_backup(root: Path, label: str) -> LiveBackup:
+    folder = root / _storage.STORAGE_DIR
+    try:
+        made = _storage.make_copy(root, label=label, why="backup")
+    except (StorageError, StoreError, OSError) as exc:
+        log.warning("copying the storage failed: %s", exc)
+        return LiveBackup(folder, None, "", str(exc), storage=True)
+    return LiveBackup(folder, made.copy.id if made.copy else None, made.skipped, "",
+                      storage=True)
 
 
 def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
                      progress: Callable[[int, int], None] | None = None,
                      replace: bool = False,
-                     vault_root: str | Path | None = None) -> LiveZip:
+                     vault_root: str | Path | None = None,
+                     include_storage: bool = True) -> LiveZip:
     """One zip at ``dest_zip`` of every file of each live save folder (Xbox: its
     ``containers.index`` and blobs too), one top-level folder per save folder named by its
     platform and folder (``Steam - st_...``, ``GOG - DefaultUser``, ``Xbox - ...``): the user's
@@ -319,13 +348,80 @@ def zip_live_folders(folders: Iterable[str | Path], dest_zip: str | Path, *,
     every read or write failure, raise :class:`LiveZipError` (``refused`` says which): a
     destination inside the vault (``vault_root``, None: :func:`vault_dir`) or inside a live
     save folder, an existing file unless ``replace``. ``progress(done, total)`` after each
-    file; run it on a worker thread."""
+    file; run it on a worker thread. With ``include_storage`` the asset storage's files go in
+    too, under ``Storage/``, when the vault has a storage (read under :func:`storage_lock`:
+    raises :class:`StorageBusy` when another app holds it)."""
     from . import livezip
 
     root = Path(vault_root) if vault_root is not None else vault_dir()
+    extra: list[tuple[str, bytes, int]] = []
+    if include_storage and (root / _storage.STORAGE_DIR).is_dir():
+        try:
+            extra = _storage.read_items(root)
+        except StoreError:
+            extra = []                          # not a vault the storage can be in
+        except OSError as exc:
+            raise LiveZipError(f"The storage could not be read ({exc.strerror or exc}).",
+                               refused=False) from exc
     return livezip.zip_live_folders(folders, dest_zip, vault_root=root,
                                     live_roots=live_save_dirs(), progress=progress,
-                                    replace=replace)
+                                    replace=replace, storage=extra)
+
+
+def storage_dir(vault_root: str | Path | None = None, *, create: bool = True) -> Path:
+    """The asset storage of the vault at ``vault_root`` (None: :func:`vault_dir`):
+    ``<vault>/asset-storage/``, made if missing (``create``). An app parks each item there as
+    one file, ``<id>.json``, written as ``<id>.json.part`` and renamed into place, and deletes
+    it to take it out, always inside :func:`storage_lock`. The vault never reads inside the
+    files, never scans the folder as saves, and never thins or deletes from it, except when the
+    user puts an older copy back (:func:`restore_storage`). Raises :class:`StoreUnavailable`
+    (no vault there) or :class:`StoreNotUpgraded` (a vault not yet opened by NMS Save Vault
+    0.4 or later)."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    return _storage.storage_dir(root, create=create)
+
+
+def storage_summary(vault_root: str | Path | None = None) -> StorageSummary:
+    """``(count, last_change)``: how many items (``.json`` files) the storage holds, and when it
+    last changed (UTC; None when there is no storage yet). A few file stats, no reading, no
+    lock."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    return _storage.summary(root)
+
+
+@contextmanager
+def storage_lock(vault_root: str | Path | None = None, *,
+                 timeout: float = 10.0) -> Iterator[None]:
+    """Hold the storage's lock: every write and delete in :func:`storage_dir`, every copy and
+    every restore of it hold it, so a copy never catches half a change. Not the vault's lock:
+    holding it never blocks a backup of the saves. Raises :class:`StorageBusy` after
+    ``timeout`` seconds. Keep it short, and call nothing else of this module inside it."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    with _storage.lock(root, timeout=timeout):
+        yield
+
+
+def copy_storage(vault_root: str | Path | None = None, *, label: str = "") -> StorageCopy | None:
+    """A dated copy of the storage into the vault now (``label`` names it), as each full
+    backup makes one; None when it did not change since the last copy, or holds nothing and
+    never did. Raises :class:`StorageBusy` or :class:`StorageError`."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    return _storage.make_copy(root, label=label, why="backup").copy
+
+
+def storage_copies(vault_root: str | Path | None = None) -> list[StorageCopy]:
+    """Every dated copy of the storage in the vault, newest first."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    return _storage.copies(root)
+
+
+def restore_storage(vault_root: str | Path | None, copy_id: str) -> StorageRestore:
+    """Put the copy ``copy_id`` back: the storage then holds exactly the files it held. The
+    storage as it was goes into a copy first (``before``), so restoring that copy undoes this.
+    Every file is checked in the vault before anything changes. Raises :class:`StorageBusy` or
+    :class:`StorageError`."""
+    root = Path(vault_root) if vault_root is not None else vault_dir()
+    return _storage.restore(root, copy_id)
 
 
 def game_running() -> bool | None:
@@ -349,7 +445,8 @@ def vault_stamp(vault_root: str | Path | None = None) -> tuple[int, ...]:
              store / versionstore.STATE / DAMAGE_JSON,
              organizer / orgstore.HEADER, organizer / orgstore.JOURNAL, organizer / orgstore.NOTES,
              organizer / orgstore.LINEAGE, organizer / OPS, catalog.catalog_path,
-             catalog.oplog_path)
+             catalog.oplog_path, root / _storage.STORAGE_DIR,
+             _storage.history_dir(root) / _storage.COPIES)
     out: list[int] = []
     for path in paths:
         try:

@@ -210,16 +210,36 @@ PINNED = {
     "unpin_version": ("function", "(vault_root: 'str | Path', vid: 'str') -> 'None'"),
     "pinned_versions": ("function", "(vault_root: 'str | Path') -> 'frozenset[str]'"),
     "vault_size": ("function", "(vault_root: 'str | Path') -> 'int'"),
-    "LiveBackup": ("fields", ("folder", "entry_id", "skipped", "error"), ()),
+    "LiveBackup": ("fields", ("folder", "entry_id", "skipped", "error", "storage"), ()),
     "LiveZip": ("fields", ("path", "folders", "files", "bytes"), ()),
     "LiveZipError": ("error", ("Exception", "BaseException")),
     "back_up_live": ("function", "(vault_root: 'str | Path | None', folders: "
                                  "'Iterable[str | Path]', *, label: 'str' = '', "
-                                 "warnings: 'list[str] | None' = None) -> 'list[LiveBackup]'"),
+                                 "warnings: 'list[str] | None' = None, include_storage: "
+                                 "'bool' = True) -> 'list[LiveBackup]'"),
     "zip_live_folders": ("function", "(folders: 'Iterable[str | Path]', dest_zip: "
                                      "'str | Path', *, progress: 'Callable[[int, int], None] "
                                      "| None' = None, replace: 'bool' = False, vault_root: "
-                                     "'str | Path | None' = None) -> 'LiveZip'"),
+                                     "'str | Path | None' = None, include_storage: 'bool' = "
+                                     "True) -> 'LiveZip'"),
+    "StorageBusy": ("error", ("StorageError", "Exception")),
+    "StorageCopy": ("fields", ("id", "made", "label", "app", "why", "files"), ("bytes", "items")),
+    "StorageError": ("error", ("Exception", "BaseException")),
+    "StorageFile": ("fields", ("name", "size", "sha256", "mtime_ns"), ()),
+    "StorageRestore": ("fields", ("restored", "before", "written", "removed"), ()),
+    "StorageSummary": ("class", {}, ()),       # a NamedTuple: its fields are pinned below
+    "copy_storage": ("function", "(vault_root: 'str | Path | None' = None, *, label: 'str' = "
+                                 "'') -> 'StorageCopy | None'"),
+    "restore_storage": ("function", "(vault_root: 'str | Path | None', copy_id: 'str') -> "
+                                    "'StorageRestore'"),
+    "storage_copies": ("function", "(vault_root: 'str | Path | None' = None) -> "
+                                   "'list[StorageCopy]'"),
+    "storage_dir": ("function", "(vault_root: 'str | Path | None' = None, *, create: 'bool' = "
+                                "True) -> 'Path'"),
+    "storage_lock": ("function", "(vault_root: 'str | Path | None' = None, *, timeout: "
+                                 "'float' = 10.0) -> 'Iterator[None]'"),
+    "storage_summary": ("function", "(vault_root: 'str | Path | None' = None) -> "
+                                    "'StorageSummary'"),
 }
 
 # Types the API hands out inside its own (MemberView.ref and .info, StoreEntry.members).
@@ -264,6 +284,7 @@ def test_the_api_is_exactly_the_pinned_names_signatures_and_fields_at_version_1(
     assert {name: _shape(getattr(api, name)) for name in api.__all__} == PINNED
     assert api.API_VERSION == 1
     assert api.CORE_VERSION == __version__
+    assert api.StorageSummary._fields == ("count", "last_change")
 
 
 def test_the_words_a_write_is_reported_in_are_pinned():
