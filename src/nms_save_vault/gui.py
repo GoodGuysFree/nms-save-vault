@@ -48,6 +48,8 @@ from .ui.organizer.view import OrganizerView
 from .ui import thinning as thin_words
 from .ui import changelog, whatsnew
 from .ui.settings import SettingsWindow
+from .ui import storagewin
+from .ui.storagewin import StorageWindow
 from .ui.thinning import ThinWindow
 from .ui.themeaware import ThemeRegistry
 from .ui.worker import UiWorker
@@ -233,8 +235,10 @@ def _with_warnings(message: str, warnings) -> str:
     return message + ("\n\nWarnings:\n - " + "\n - ".join(warnings) if warnings else "")
 
 
-def _backup_all_text(done, captions: dict) -> str:
-    """File > Back up all live folders now: one line per folder (``captions`` by folder)."""
+def _backup_all_text(done, captions: dict, stored=None) -> str:
+    """File > Back up all live folders now: one line per folder (``captions`` by folder), and
+    one for the storage's copy (``stored``: a :class:`storage.CopyResult`, or the error's
+    text; None when the vault has no storage)."""
     made = sum(1 for d in done if d.entry is not None)
     lines = [f"Backed up {made} of {len(done)} live folder{'s' if len(done) != 1 else ''}."]
     for d in done:
@@ -245,7 +249,28 @@ def _backup_all_text(done, captions: dict) -> str:
             lines.append(f" - {name}: skipped, {d.skipped}")
         else:
             lines.append(f" - {name}: NOT backed up - {d.error}")
+    if isinstance(stored, str):
+        lines.append(f" - Storage: NOT copied - {stored}")
+    elif stored is not None and stored.copy is not None:
+        lines.append(f" - Storage: {storagewin.items_text(stored.copy.items)}, copy "
+                     f"'{stored.copy.id}'")
+    elif stored is not None:
+        lines.append(f" - Storage: no new copy, {stored.skipped}")
     return aliases.scrub("\n".join(lines))
+
+
+def _copy_storage(vault_root: Path):
+    """A full backup's copy of the storage (only when the vault has one): the
+    :class:`storage.CopyResult`, the error's text when it failed, or None."""
+    from .core import storage
+
+    if not (Path(vault_root) / storage.STORAGE_DIR).is_dir():
+        return None
+    try:
+        return storage.make_copy(vault_root, why="backup")
+    except (storage.StorageError, OperationError, OSError) as exc:
+        log.warning("the storage could not be copied: %s", exc)
+        return str(exc)
 
 
 def _free_text(plan, head: str) -> str:
@@ -638,6 +663,7 @@ class App(tk.Tk):
                          underline=0)
         file.add_command(label="Import...", command=self.on_import, underline=0)
         file.add_command(label="Export a backup...", command=self.on_export, underline=0)
+        file.add_command(label=storagewin.MENU_LABEL, command=self.open_storage, underline=1)
         file.add_command(label="Discover backups", command=self.on_discover, underline=0)
         file.add_separator()
         file.add_command(label=CHOOSE_VAULT_LABEL, command=self.on_choose_vault, underline=7)
@@ -1089,6 +1115,7 @@ class App(tk.Tk):
                 board_selected(token, slot)
             self._sync_slot_menus()
         live_board.on_slot = slot_selected
+        live_board.on_storage = self.open_storage
         self.organizer_view.table.tree.bind("<<TreeviewSelect>>", lambda _e: self._sync_slot_menus(),
                                             add="+")
         self.notebook.add(self.classic_view, text=VIEW_TITLES[CLASSIC])
@@ -1896,6 +1923,7 @@ class App(tk.Tk):
                 "tip": self._source_tip(s, view),
             })
             self._add_view(node, view, writable=s.writable)
+        self._add_storage()
 
         self._refresh_source_combo()
         self._sources_shown = len(sources)
@@ -2054,6 +2082,36 @@ class App(tk.Tk):
             return
         tree.delete(f"{row}{_SLOTS_LATER}")
         self._add_entry(row, self._meta_for(tree, row)["entry"])
+
+    def _add_storage(self) -> None:
+        """The asset storage (NMS Savecraft's parked items) beside the live folders, when the
+        vault has one: one row, how many items and when it last changed. The Organizer's live
+        bar says the same."""
+        summary = storagewin.read_summary(getattr(self.vault, "root", None))
+        self.organizer_view.live.set_storage(storagewin.summary_text(summary))
+        if summary is None:
+            return
+        count, last = summary
+        meta = {"type": "storage", "tip": storagewin.STORAGE_TIP}
+        node = self.live_tree.insert("", "end", open=True, text="Storage",
+                                     values=("", "", "", "", ""), tags=("live",))
+        self._remember(self.live_tree, node, meta)
+        row = self.live_tree.insert(
+            node, "end", text="Items",
+            values=(storagewin.items_text(count), "", "",
+                    _fmt_ts(int(last.timestamp()) if last else 0), ""))
+        self._remember(self.live_tree, row, dict(meta))
+
+    def open_storage(self) -> StorageWindow | None:
+        """File > Storage copies...: the storage's copies in the vault, one made now, an older
+        one put back."""
+        root = getattr(self.vault, "root", None)
+        if root is None:
+            return None
+        self.storage_window = StorageWindow(self, worker=self.worker, themed=self.themed,
+                                            vault_root=Path(root),
+                                            on_changed=lambda: self.vault_changed())
+        return self.storage_window
 
     def _add_view(self, parent: str, view: savedir.SaveDirView, writable: bool) -> None:
         for slot in sorted(view.slots):
@@ -2448,6 +2506,8 @@ class App(tk.Tk):
             self._menu_for_backup(menu, meta)
         elif kind in ("slot", "member"):
             self._menu_for_slot(menu, meta)
+        elif kind == "storage":
+            menu.add_command(label=storagewin.MENU_LABEL, command=self.open_storage)
 
         menu.add_separator()
         menu.add_command(label="Refresh", command=self.refresh)
@@ -2733,7 +2793,8 @@ class App(tk.Tk):
             done = ops.back_up_folders(
                 vault, folders, warnings=warns,
                 label_for=lambda f: f"{platform_name(savedir.platform_of(f), f.name)}{stamp}")
-            text = _backup_all_text(done, folders)
+            stored = _copy_storage(vault.root)
+            text = _backup_all_text(done, folders, stored)
             if any(d.error for d in done) and not any(d.entry for d in done):
                 raise OperationError(text)
             return ops.OpResult(not any(d.error for d in done), "backup_all", text,
@@ -2746,6 +2807,9 @@ class App(tk.Tk):
             self.open_panic_restore()           # no backup row is on this tab: the dialog picks
             return
         sel = target or self._selected()
+        if sel and sel.get("type") == "storage":
+            self.open_storage()                 # an older copy of the storage goes back there
+            return
         if not sel or sel.get("type") != "entry":
             _showinfo(
                 "Select a backup",

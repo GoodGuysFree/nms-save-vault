@@ -121,6 +121,7 @@ Right-click anything to see what you can do with it:
 | **A backup** | Restore all of it, slot by slot (the panic restore), or **Pin** it so thinning never deletes it |
 | **A single-slot copy** | Put it back in its own slot, or into any slot you choose |
 | **A slot inside a backup** | Copy it into the same slot or one you choose, save it to the vault, or show its history |
+| **Storage** | See its copies, make one now, or put an older one back (**File > Storage copies...**) |
 
 **Copying always shows both ends.** The same window opens either way, naming what is being
 copied and listing every live slot with what it holds now, so you see what you are about to
@@ -153,7 +154,14 @@ The vault is the folder where the app keeps your backups. It lives outside the g
 folder, so the game never reads it and Steam never syncs it. **File > Choose vault folder...**
 picks another one, or starts a new vault in an empty folder.
 
-**Storage.** A new vault keeps each file once, so a backup costs only the files that changed.
+**Space.** A new vault keeps each file once, so a backup costs only the files that changed.
+
+**NMS Savecraft's storage.** NMS Savecraft can park single items (a ship, a multi-tool, a
+companion) in the vault, one file each, instead of in a save. Once it has, a **Storage** row
+beside your live folders, and the Organizer's live bar, show how many items it holds and when it
+last changed. Every full backup (**File > Back up all live folders now**) keeps a copy of it
+when it changed. **File > Storage copies...** lists the copies, makes one now, and puts an
+older one back; the storage as it is then is kept as a copy first, so you can go back.
 
 **Upgrading an older vault.** A vault made before version 0.3.0 keeps each backup as a full
 folder, and the Organizer's moves need it upgraded. **Tools > Vault upgrade** does it once:

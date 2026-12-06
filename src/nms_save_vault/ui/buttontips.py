@@ -87,3 +87,10 @@ FOLD = "Read the old backup folders into the vault's storage. The folders stay w
 COPY_FOLDERS = "Copy the ticked folders into the vault. The originals stay where they are."
 UNDO_UPGRADE = "Go back to the vault as it was before the upgrade, from the copy made then."
 THIN_DELETE = "Delete the backups ticked in the list. Pinned versions are never in it."
+
+
+# The storage's window (NMS Savecraft's parked items).
+STORAGE_COPY = "Keep a copy of the storage in the vault now; made only when it changed."
+STORAGE_PUT_BACK = ("Put the storage back as it was in the selected copy; the storage as it is "
+                    "now is kept as a copy first.")
+STORAGE_BAR = "Items NMS Savecraft parked in the vault. Click to see the storage's copies."

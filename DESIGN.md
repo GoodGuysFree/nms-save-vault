@@ -108,6 +108,8 @@ src/nms_save_vault/
     safety.py     game-running check, atomic staged writes, auto-snapshot, op-log/undo, inter-process lock
     platform.py   per-OS facts the rest of core asks for (Steam roots, worker policy)
     aliases.py    account-id -> display-name filter (accounts.ini); display only
+    storage.py    the asset storage (NMS Savecraft's parked items): asset-storage/, its dated
+                  copies in asset-storage-history/, an older copy put back
     store/        the version store: objects, manifests, upgrade, fold, copy-in, rollback, fsck
                   (docs/organizer/designs/D3-storage-version-store.md); thinning and pins
                   (docs/thinning.md)
@@ -194,6 +196,16 @@ src/nms_save_vault/
   **Undo the vault upgrade** (`nmsvault-cli store rollback`) writes everything made since back out as
   plain folders, restores the old ones from the copy, and moves `store/` out of the vault; the
   copy is only read.
+* The **asset storage** (GGF 2026-12-06): `<vault>/asset-storage/` holds the items an app
+  parks there (NMS Savecraft: one `<id>.json` per item, written as `.part` and renamed, under
+  the storage's own lock `asset-storage-history/.lock`, not the vault's). The core never reads
+  inside them, never scans the folder as saves, never thins it. Every full backup makes a copy
+  when it changed: `asset-storage-history/copies/<UTC id>.json` names each file's sha256,
+  `objects/<aa>/<sha256>` keeps each file once; nothing there is deleted. Putting an older copy
+  back checks every file first, copies the storage as it is (unless the newest copy holds
+  exactly that), then writes the copy's files and removes the rest. It is made only in a
+  store-mode vault (an empty folder must never stop looking new); an import of a vault and the
+  upgrade's undo leave it alone.
 * After the upgrade **do not go back to an older app version on that vault**. Older versions
   have no guard: they do not refuse a store vault (owner decision Q2: no barrier), they do not
   see the store's backups, and v0.2.x prunes snapshot folders beyond its retention, including

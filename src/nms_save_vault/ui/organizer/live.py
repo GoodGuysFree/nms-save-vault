@@ -244,6 +244,13 @@ class LiveArea(ttk.Frame):
             self.canvas.bind(key, lambda _e, s=step: self.move_focus(s))
         self.canvas.bind("<Return>", lambda _e: self._activate(self.focus_token))
         self.message = ttk.Label(self, text="", style="Muted.TLabel", wraplength=px(420))
+        # The asset storage (NMS Savecraft's parked items), right of the bar when the vault
+        # has one; a click opens its copies (on_storage).
+        self.on_storage: Callable[[], None] | None = None
+        self.storage_text = ""
+        self.storage_label = ttk.Label(self.bar, text="", style="Muted.TLabel", cursor="hand2")
+        self.storage_label.bind("<Button-1>", lambda _e: self._storage_clicked())
+        tip(self.storage_label, buttontips.STORAGE_BAR)
         self.tooltip = Tooltip(self.canvas, lambda _w, token: self._tip(token),
                                key_at=lambda e: self.token_at(e.x, e.y))
 
@@ -288,11 +295,26 @@ class LiveArea(ttk.Frame):
                 chosen.append(k)
         self.chosen = chosen
 
+    def set_storage(self, text: str) -> None:
+        """What the storage holds (``12 items, last changed ...``), shown right of the bar;
+        empty hides it."""
+        if text == self.storage_text:
+            return
+        self.storage_text = text
+        self._layout_bar()
+
+    def _storage_clicked(self) -> None:
+        if self.on_storage is not None:
+            self.on_storage()
+
     def _layout_bar(self) -> None:
         for widget in (self.title, *self.mode_buttons, self.mode_gap, *self.order_buttons,
-                       *self.pickers):
+                       *self.pickers, self.storage_label):
             widget.pack_forget()
         self.message.pack_forget()
+        if self.storage_text:
+            self.storage_label.configure(text=shown(self, f"Storage: {self.storage_text}"))
+            self.storage_label.pack(side=tk.RIGHT, padx=pxs(6, 0))
         if not self.sources:
             self.message.configure(text="No live save folders found - Live > Accounts...")
             self.message.pack(side=tk.TOP, fill=tk.X, before=self.canvas)

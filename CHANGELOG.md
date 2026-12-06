@@ -9,9 +9,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 - A storage for parked items, kept with your backups.
   The vault has a storage folder where NMS Savecraft parks single items (a ship, a multi-tool,
-  a companion), one file each, instead of in a save. Every full backup keeps a dated copy of
-  it when it changed, and an older copy can be put back; the storage as it was is kept first,
-  so putting it back can be undone. The core's calls: `storage_dir()`, `storage_lock()`,
+  a companion), one file each, instead of in a save. A Storage row beside your live folders,
+  and the Organizer's live bar, say how many items it holds and when it last changed. Every
+  full backup keeps a dated copy of it when it changed, and File > Storage copies... puts an
+  older copy back; the storage as it was is kept first, so putting it back can be undone. The
+  core's calls: `storage_dir()`, `storage_lock()`,
   `storage_summary()`, `copy_storage()`, `storage_copies()` and `restore_storage()`;
   `back_up_live()` and `zip_live_folders()` take the storage along unless
   `include_storage=False`. Additive: the core's API version stays 1. First released as core
