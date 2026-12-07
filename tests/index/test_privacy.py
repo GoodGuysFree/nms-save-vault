@@ -57,8 +57,9 @@ def _denied_literals(path: Path) -> list[tuple[int, str, str | None]]:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 inner = child.name
-            elif isinstance(child, ast.Assign) and any(getattr(t, "id", None) == "DENIED" for t in child.targets):
-                inner = "DENIED"
+            elif isinstance(child, ast.Assign) and func is None:
+                # a module's constant is named by its name (DENIED, BASE_ID_FIELDS, ...)
+                inner = next((t.id for t in child.targets if isinstance(t, ast.Name)), None)
             else:
                 inner = func
             if isinstance(child, ast.Constant) and child.value in privacy.DENIED:
@@ -78,7 +79,9 @@ def test_no_index_code_names_a_denied_field_outside_the_privileged_reader():
                 "is_base", "save_owner", "rehome",      # owner rewrites of copies (GGF 2026-11-09)
                 "owner_base", "owned",                  # and of a file's corvette (2026-11-10)
                 "is_settlement",                        # and of a settlement
-                "player_name", "_newest_name")          # the name, shown only (2026-11-30)
+                "player_name", "_newest_name",          # the name, shown only (2026-11-30)
+                "player_owner", "owned_new",            # a parked base back into a save with
+                "BASE_ID_FIELDS", "OWNER_FIELDS")       # no base of its player's (2026-12-07)
             if not allowed:
                 offenders.append(f"{path.name}:{line} {literal}")
     assert offenders == []
