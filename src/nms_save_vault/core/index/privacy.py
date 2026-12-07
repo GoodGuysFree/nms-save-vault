@@ -7,9 +7,12 @@ index processes none of them (owner decision: no ownership ids), so none can be 
 :func:`owner_platform`, which reads a base's platform code ("ST", "XB", ...) and nothing else,
 :func:`owner_time`, which reads the owner block's timestamp and nothing else,
 :func:`player_name`, which hands the save's own player's name to the caller to show and keeps
-it nowhere (GGF 2026-11-30, for NMS Savecraft's titles), and :func:`rehome`, which gives a base record copied from another save of the same user the owner
-of the save it goes into (GGF, 2026-11-09: "these are save files of the same user ... ids stay
-inside"): the ids are moved inside the core and never handed out.
+it nowhere (GGF 2026-11-30, for NMS Savecraft's titles), and :func:`rehome`, which gives a
+base record copied from another save of the same user the owner of the save it goes into (GGF,
+2026-11-09: "these are save files of the same user ... ids stay inside"), as
+:func:`player_owner` and :func:`owned_new` do from the save's own player record when it has no
+base to take the owner from (GGF 2026-12-07): the ids are moved inside the core and never handed
+out.
 """
 from __future__ import annotations
 
@@ -162,6 +165,50 @@ def owned(record: dict, template: dict, owner: dict, made: int) -> dict:
                   else {} if isinstance(value, dict) else False if isinstance(value, bool)
                   else 0 if isinstance(value, int) else None)
     return rehome(out, owner)
+
+
+#: An own base's ownership fields beside its ``Owner`` block, in the game's order: strings, and
+#: empty on every own base (2026-12-07: 292 own bases in 32 Steam and Xbox saves).
+BASE_ID_FIELDS = ("RID", "LastEditedById", "LastEditedByUsername", "PlatformToken")
+#: The fields of an owner block, in the game's order (every own base's ``Owner`` and every
+#: ``UsedDiscoveryOwnersV2`` entry of those saves).
+OWNER_FIELDS = ("LID", "UID", "USN", "PTK", "TS")
+#: The platforms whose players' own bases carry their UID as the LID too (Steam: 171 of 171
+#: own bases, 2026-12-07). An Xbox base's LID is another id, which the save's player record
+#: (its LID is empty) does not hold; GOG's is not known.
+LID_IS_UID = frozenset({"ST"})
+
+
+def player_owner(root: object, ptk: str | None) -> dict | None:
+    """The owner ids (UID, LID, USN, PTK) of the save's own player, from its record in
+    ``UsedDiscoveryOwnersV2`` (``CommonStateData``), for a save with no own base to take them
+    from: the entry of platform ``ptk``, or with ``ptk`` None the only entry. None when there
+    is none, or its platform's bases' LID cannot be told from it (:data:`LID_IS_UID`)."""
+    common = root.get(key("CommonStateData")) if isinstance(root, dict) else None
+    entries = common.get(key("UsedDiscoveryOwnersV2")) if isinstance(common, dict) else None
+    entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    if ptk is None:
+        mine = entries if len(entries) == 1 else []
+    else:
+        mine = [e for e in entries if e.get(key("PTK")) == ptk]
+    if not mine:
+        return None
+    uid, usn, code = (mine[0].get(key(n)) for n in ("UID", "USN", "PTK"))
+    if not (isinstance(uid, str) and uid and isinstance(usn, str) and code in LID_IS_UID):
+        return None
+    return {key("LID"): uid, key("UID"): uid, key("USN"): usn, key("PTK"): code}
+
+
+def owned_new(record: dict, owner: dict, made: int) -> dict:
+    """A copy of ``record`` (a base record without any field of the deny list) owned by
+    ``owner`` (:func:`player_owner`): an owner block made at ``made`` (``TS``), and an own
+    base's other ownership fields (:data:`BASE_ID_FIELDS`), empty."""
+    out = copy.deepcopy(record)
+    ids = {**owner, key("TS"): made}
+    out[key("Owner")] = {key(n): ids[key(n)] for n in OWNER_FIELDS}
+    for name in BASE_ID_FIELDS:
+        out.setdefault(key(name), "")
+    return out
 
 
 def rehome(record: dict, owner: dict) -> dict:

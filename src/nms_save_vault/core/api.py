@@ -549,13 +549,16 @@ def rehomed(entry: object, target: dict, context: str = "base", *,
 
 def owned(entry: object, target: dict, context: str = "base", *, made: int,
           platform: str | None = None) -> bytes:
-    """A base record that carries no ownership data (a corvette's layout from a file: no
-    ``Owner`` block, no field of the deny list) as :func:`dumps` writes it, made the player's
-    of the decoded save ``target`` as :func:`rehomed` makes one: it gets the owner block of
-    the target's own base whose owner :func:`rehomed` takes, made at ``made`` (unix seconds,
-    ``Owner.TS``), and that base's other ownership fields, empty. The ids never leave the
-    core. Raises :class:`EditRefused` for what is not such a record and for a target with no
-    base of its player's to take the owner from."""
+    """A base record that carries no ownership data (a corvette's layout from a file, a base
+    parked by NMS Savecraft: no ``Owner`` block, no field of the deny list) as :func:`dumps`
+    writes it, made the player's of the decoded save ``target`` as :func:`rehomed` makes one:
+    it gets the owner block of the target's own base whose owner :func:`rehomed` takes, made at
+    ``made`` (unix seconds, ``Owner.TS``), and that base's other ownership fields, empty. A
+    target with no base of its player's gives the owner of its own player's record instead
+    (``UsedDiscoveryOwnersV2``: of the target's ``platform``, or the only one when that is
+    None), where a base's owner can be told from it: Steam. The ids never leave the core.
+    Raises :class:`EditRefused` for what is not such a record and for a target with no owner
+    to give (no base of its player's, and an Xbox or GOG save or no player record)."""
     if not privacy.is_typed(entry):
         raise EditRefused("that is not a base record")
     if privacy.has_denied(entry):
@@ -565,9 +568,13 @@ def owned(entry: object, target: dict, context: str = "base", *, made: int,
     psds = _player_states(target, context)
     prefer = privacy.PLATFORM_CODES.get(platform or "")
     owner, template = privacy.save_owner(psds, prefer), privacy.owner_base(psds, prefer)
-    if owner is None or template is None:
+    if owner is not None and template is not None:
+        return dumps(privacy.owned(entry, template, owner, made))
+    ptk = privacy.NAME_PLATFORMS.get(platform, "") if platform else None
+    player = privacy.player_owner(target, ptk)
+    if player is None:
         raise EditRefused("that save has no base of its player's to take the owner from")
-    return dumps(privacy.owned(entry, template, owner, made))
+    return dumps(privacy.owned_new(entry, player, made))
 
 
 def _player_states(target: dict, context: str) -> list:

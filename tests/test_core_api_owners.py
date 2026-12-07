@@ -133,3 +133,67 @@ def test_a_record_with_an_owner_but_neither_a_base_type_nor_a_settlement_seed_is
     with pytest.raises(api.EditRefused, match="not a base record"):
         api.rehomed(obfuscated({"Owner": {**OTHER, "TS": 0}, "Name": "x"}),
                     save(base("HomePlanetBase", MINE)))
+
+
+# --- a save with no base of its player's: the owner of its player record (Savecraft 295) ----------
+
+PLAYER_ST = {"LID": "", "UID": "76500000000000001", "USN": "Traveller", "PTK": "ST", "TS": 1}
+PLAYER_XB = {"LID": "", "UID": "2500000000000001", "USN": "Gamer", "PTK": "XB", "TS": 1}
+
+
+def with_players(target: dict, *players: dict) -> dict:
+    """``target`` (an obfuscated save) with its own players' records (UsedDiscoveryOwnersV2)."""
+    out = dict(target)
+    out.update(obfuscated({"CommonStateData": {"UsedDiscoveryOwnersV2": list(players)}}))
+    return out
+
+
+def parsed(raw: bytes) -> dict:
+    return json.loads(raw.decode("utf-8", "surrogateescape"))
+
+
+def test_a_steam_save_with_no_base_of_its_player_gives_the_owner_of_its_player_record():
+    """Steam: a base's LID is its UID (171 of 171 own bases, 2026-12-07), so a parked base can go
+    back into a save whose only base it was, and the app keeps no owner fields."""
+    target = with_players(save(base("ExternalPlanetBase", OTHER)), PLAYER_ST)
+    raw = api.owned(from_file(), target, made=1790000999, platform="steam")
+    got = parsed(raw)
+    block = got[obfuscated({"Owner": 0}).popitem()[0]]
+    order = ("LID", "UID", "USN", "PTK", "TS")
+    assert list(block) == [obfuscated({k: 0}).popitem()[0] for k in order]
+    assert owner(readable(raw)) == {"LID": PLAYER_ST["UID"], "UID": PLAYER_ST["UID"],
+                                    "USN": "Traveller", "PTK": "ST", "TS": 1790000999}
+    for name in ("RID", "LastEditedById", "LastEditedByUsername", "PlatformToken"):
+        assert got[obfuscated({name: 0}).popitem()[0]] == ""
+    assert (readable(raw)["UserData"], readable(raw)["Name"]) == (0, "")
+
+
+def test_the_player_record_of_the_target_s_platform_is_the_one_taken():
+    target = with_players(save(), PLAYER_XB, PLAYER_ST)
+    assert owner(readable(api.owned(from_file(), target, made=7, platform="steam")))["UID"] == \
+        PLAYER_ST["UID"]
+    with pytest.raises(api.EditRefused, match="no base of its player"):
+        api.owned(from_file(), target, made=7)            # two players and no platform: whose?
+    one = with_players(save(), PLAYER_ST)
+    assert owner(readable(api.owned(from_file(), one, made=7)))["UID"] == PLAYER_ST["UID"]
+
+
+def test_an_own_base_still_gives_the_owner_before_the_player_record():
+    target = with_players(save(base("HomePlanetBase", MINE)), PLAYER_ST)
+    got = readable(api.owned(from_file(), target, made=7, platform="steam"))
+    assert owner(got)["UID"] == "1001"
+
+
+def test_where_a_base_s_owner_cannot_be_told_from_the_player_record_it_is_still_refused():
+    """Xbox: a base's LID is another id than the UID, and the player record's LID is empty;
+    GOG's is not known. A save moved from Steam to Xbox and not yet played there has only a
+    Steam player record: not the Xbox player's."""
+    for target, platform in ((with_players(save(), PLAYER_XB), "xbox"),
+                             (with_players(save(), PLAYER_ST), "xbox"),
+                             (with_players(save(), {**PLAYER_ST, "PTK": "GX"}), "gog"),
+                             (with_players(save(), {**PLAYER_ST, "UID": ""}), "steam"),
+                             (save(), "steam")):
+        with pytest.raises(api.EditRefused, match="no base of its player"):
+            api.owned(from_file(), target, made=1, platform=platform)
+    with pytest.raises(api.EditRefused, match="no base of its player"):
+        api.owned(from_file(), with_players(save(), PLAYER_XB), made=1)
