@@ -81,7 +81,8 @@ def test_no_index_code_names_a_denied_field_outside_the_privileged_reader():
                 "is_settlement",                        # and of a settlement
                 "player_name", "_newest_name",          # the name, shown only (2026-11-30)
                 "player_owner", "owned_new",            # a parked base back into a save with
-                "BASE_ID_FIELDS", "OWNER_FIELDS")       # no base of its player's (2026-12-07)
+                "BASE_ID_FIELDS", "OWNER_FIELDS",       # no base of its player's (2026-12-07)
+                "_player_lid")
             if not allowed:
                 offenders.append(f"{path.name}:{line} {literal}")
     assert offenders == []

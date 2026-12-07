@@ -184,13 +184,47 @@ def test_an_own_base_still_gives_the_owner_before_the_player_record():
     assert owner(got)["UID"] == "1001"
 
 
-def test_where_a_base_s_owner_cannot_be_told_from_the_player_record_it_is_still_refused():
-    """Xbox: a base's LID is another id than the UID, and the player record's LID is empty;
-    GOG's is not known. A save moved from Steam to Xbox and not yet played there has only a
-    Steam player record: not the Xbox player's."""
+PLAYER_GX = {"LID": "", "UID": "4800000000000000001", "USN": "Gog", "PTK": "GX", "TS": 1}
+
+
+def played(player: dict, discoveries: tuple = (), settlements: tuple = ()) -> dict:
+    """A save with no base of its own whose player record is ``player``, with the player's
+    discovery records (their ``OWS``) and settlements (their ``Owner``), each (LID, TS)."""
+    ids = {k: player[k] for k in ("UID", "USN", "PTK")}
+    return obfuscated({
+        "CommonStateData": {"UsedDiscoveryOwnersV2": [player]},
+        "BaseContext": {"PlayerStateData": {
+            "PersistentPlayerBases": [],
+            "SettlementStatesV2": [{"SeedValue": "0x1", "Owner": {**ids, "LID": lid, "TS": ts}}
+                                   for lid, ts in settlements]}},
+        "DiscoveryManagerData": {"DiscoveryData-v1": {"Store": {"Record": [
+            {"OWS": {**ids, "LID": lid, "TS": ts}} for lid, ts in discoveries]}}}})
+
+
+def test_on_xbox_and_gog_the_lid_is_the_player_s_newest_discovery_or_settlement_s():
+    """Xbox and GOG: a base's LID is another id than the UID, and the player record's LID is
+    empty. The newest discovery or settlement of the player's that carries one gives it (the
+    bases' LID in 11 of 13 Xbox saves and the GOG one, 2026-12-07); the game took an Xbox base
+    with another of the player's LIDs as the player's own (GGF's in-game test, 2026-12-07)."""
+    xbox = played(PLAYER_XB, discoveries=(("X-OLD", 10), ("", 99), ("X-NEW", 30)),
+                  settlements=(("X-MID", 20),))
+    got = owner(readable(api.owned(from_file(), xbox, made=5, platform="xbox")))
+    assert got == {"LID": "X-NEW", "UID": PLAYER_XB["UID"], "USN": "Gamer", "PTK": "XB", "TS": 5}
+    gog = played(PLAYER_GX, settlements=(("G-1", 40),), discoveries=(("G-0", 7),))
+    assert owner(readable(api.owned(from_file(), gog, made=5, platform="gog")))["LID"] == "G-1"
+
+
+def test_where_the_player_s_owner_cannot_be_told_it_is_still_refused():
+    """No LID of the player's anywhere (Xbox, GOG: a save never played on); a save moved from
+    Steam to Xbox and not yet played there has only a Steam player record: not the Xbox
+    player's; no player record, or one without an id."""
+    other = {**PLAYER_XB, "UID": "999"}
     for target, platform in ((with_players(save(), PLAYER_XB), "xbox"),
+                             (played(PLAYER_XB, discoveries=(("", 3),)), "xbox"),
+                             (played(other, discoveries=(("X", 3),)) | with_players(
+                                 {}, PLAYER_XB), "xbox"),
                              (with_players(save(), PLAYER_ST), "xbox"),
-                             (with_players(save(), {**PLAYER_ST, "PTK": "GX"}), "gog"),
+                             (with_players(save(), PLAYER_GX), "gog"),
                              (with_players(save(), {**PLAYER_ST, "UID": ""}), "steam"),
                              (save(), "steam")):
         with pytest.raises(api.EditRefused, match="no base of its player"):

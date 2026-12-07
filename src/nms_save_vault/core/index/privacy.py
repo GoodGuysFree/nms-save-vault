@@ -174,16 +174,39 @@ BASE_ID_FIELDS = ("RID", "LastEditedById", "LastEditedByUsername", "PlatformToke
 #: ``UsedDiscoveryOwnersV2`` entry of those saves).
 OWNER_FIELDS = ("LID", "UID", "USN", "PTK", "TS")
 #: The platforms whose players' own bases carry their UID as the LID too (Steam: 171 of 171
-#: own bases, 2026-12-07). An Xbox base's LID is another id, which the save's player record
-#: (its LID is empty) does not hold; GOG's is not known.
+#: own bases, 2026-12-07). An Xbox or GOG base's LID is another id, which the save's player
+#: record (its LID is empty) does not hold: it is taken from the player's newest discovery or
+#: settlement that carries one (:func:`_player_lid`).
 LID_IS_UID = frozenset({"ST"})
+
+
+def _player_lid(root: dict, uid: str) -> str | None:
+    """The LID of the newest (``TS``) of the player ``uid``'s discovery records (``OWS``) and
+    settlements (``Owner``) that carries one. The bases' LID in 11 of 13 Xbox saves and in the
+    one GOG save with a base (2026-12-07); and the game took an Xbox base with another of the
+    player's LIDs as the player's own, editable and renamable (GGF's in-game test, 2026-12-07)."""
+    blocks = []
+    for ctx in ("BaseContext", "ExpeditionContext"):
+        for state in _listed(_at(root, ctx, "PlayerStateData", "SettlementStatesV2")):
+            blocks.append(_at(state, "Owner"))
+    records = _listed(_at(root, "DiscoveryManagerData", "DiscoveryData-v1", "Store", "Record"))
+    blocks += [_at(r, "OWS") for r in records]
+    found = []
+    for block in blocks:
+        if not isinstance(block, dict) or block.get(key("UID")) != uid:
+            continue
+        lid, ts = block.get(key("LID")), block.get(key("TS"))
+        if isinstance(lid, str) and lid:
+            found.append((ts if isinstance(ts, int) and not isinstance(ts, bool) else -1, lid))
+    return max(found, key=lambda tl: tl[0])[1] if found else None
 
 
 def player_owner(root: object, ptk: str | None) -> dict | None:
     """The owner ids (UID, LID, USN, PTK) of the save's own player, from its record in
     ``UsedDiscoveryOwnersV2`` (``CommonStateData``), for a save with no own base to take them
-    from: the entry of platform ``ptk``, or with ``ptk`` None the only entry. None when there
-    is none, or its platform's bases' LID cannot be told from it (:data:`LID_IS_UID`)."""
+    from: the entry of platform ``ptk``, or with ``ptk`` None the only entry. The LID is the
+    UID on Steam (:data:`LID_IS_UID`), elsewhere :func:`_player_lid`'s. None when there is no
+    such entry, or no LID to give."""
     common = root.get(key("CommonStateData")) if isinstance(root, dict) else None
     entries = common.get(key("UsedDiscoveryOwnersV2")) if isinstance(common, dict) else None
     entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
@@ -194,9 +217,12 @@ def player_owner(root: object, ptk: str | None) -> dict | None:
     if not mine:
         return None
     uid, usn, code = (mine[0].get(key(n)) for n in ("UID", "USN", "PTK"))
-    if not (isinstance(uid, str) and uid and isinstance(usn, str) and code in LID_IS_UID):
+    if not (isinstance(uid, str) and uid and isinstance(usn, str) and isinstance(code, str)):
         return None
-    return {key("LID"): uid, key("UID"): uid, key("USN"): usn, key("PTK"): code}
+    lid = uid if code in LID_IS_UID else _player_lid(root, uid)
+    if lid is None:
+        return None
+    return {key("LID"): lid, key("UID"): uid, key("USN"): usn, key("PTK"): code}
 
 
 def owned_new(record: dict, owner: dict, made: int) -> dict:

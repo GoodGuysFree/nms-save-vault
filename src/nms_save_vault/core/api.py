@@ -556,9 +556,10 @@ def owned(entry: object, target: dict, context: str = "base", *, made: int,
     ``made`` (unix seconds, ``Owner.TS``), and that base's other ownership fields, empty. A
     target with no base of its player's gives the owner of its own player's record instead
     (``UsedDiscoveryOwnersV2``: of the target's ``platform``, or the only one when that is
-    None), where a base's owner can be told from it: Steam. The ids never leave the core.
-    Raises :class:`EditRefused` for what is not such a record and for a target with no owner
-    to give (no base of its player's, and an Xbox or GOG save or no player record)."""
+    None); on Xbox and GOG with the LID of the player's newest discovery or settlement. The
+    ids never leave the core. Raises :class:`EditRefused` for what is not such a record and
+    for a target with no owner to give (no base of its player's, and no player record, or on
+    Xbox and GOG no discovery or settlement of the player's that carries a LID)."""
     if not privacy.is_typed(entry):
         raise EditRefused("that is not a base record")
     if privacy.has_denied(entry):

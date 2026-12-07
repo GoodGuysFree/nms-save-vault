@@ -9,10 +9,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 - A parked base can go back into a save with no other base.
   NMS Savecraft gives a base it puts back into a save the owner the save's own bases carry. A
-  Steam save with no base of its player's now gives the owner of its player record instead, so
-  NMS Savecraft keeps no owner ids of its own in its storage. On Xbox and GOG that is still
-  refused: their bases' owner cannot be told from the player record. Additive: the core's API
-  version stays 1. First released as core 0.7.0.1.
+  save with no base of its player's now gives the owner of its player record instead, so NMS
+  Savecraft keeps no owner ids of its own in its storage. On Xbox and GOG one of those ids
+  comes from the player's newest discovery or settlement; a save with none is still refused.
+  Additive: the core's API version stays 1. First released as core 0.7.0.1 (Steam) and
+  0.7.0.2 (Xbox and GOG).
 
 ## 0.7.0 - 2026-12-06
 
