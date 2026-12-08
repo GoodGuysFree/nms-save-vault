@@ -40,6 +40,7 @@ from pathlib import Path
 
 from . import accountdata, discover, gameversion, locations, safety, savedir, state
 from .livezip import LiveZip, LiveZipError
+from .vaultmove import VaultMove, VaultMoveError
 from . import storage as _storage
 from .storage import (StorageBusy, StorageCopy, StorageError, StorageFile, StorageRestore,
                       StorageSummary)
@@ -132,6 +133,8 @@ __all__ = [
     "StorageBusy", "StorageCopy", "StorageError", "StorageFile", "StorageRestore",
     "StorageSummary", "copy_storage", "restore_storage", "storage_copies", "storage_dir",
     "storage_lock", "storage_summary",
+    # moving the whole vault to another folder
+    "VaultMove", "VaultMoveError", "move_vault",
     "vault_stamp",
     # the saves on disk
     "MemberView", "SaveDirView", "SlotView", "platform_of", "scan_save_dir",
@@ -422,6 +425,30 @@ def restore_storage(vault_root: str | Path | None, copy_id: str) -> StorageResto
     :class:`StorageError`."""
     root = Path(vault_root) if vault_root is not None else vault_dir()
     return _storage.restore(root, copy_id)
+
+
+def move_vault(src_root: str | Path | None, dest_root: str | Path, *,
+               progress: Callable[[int, int], None] | None = None,
+               update_pointer: bool = True) -> VaultMove:
+    """Move the whole vault at ``src_root`` (None: :func:`vault_dir`) into ``dest_root``, an
+    empty folder or a new one: the version store, the history, the catalog, the asset storage
+    and its copies. Under every lock of the vault, each file is copied beside the destination,
+    written through to the disk and read back; only when all are there does the copy take the
+    destination's name, so a move stopped part way leaves the vault as it was. Then, with
+    ``update_pointer``, NMS Save Vault's settings and the pointer other apps read name the new
+    folder (both apps follow the vault); last the old folder is removed, and a file that cannot
+    be is left and named in :attr:`VaultMove.left_behind`. Refused (:class:`VaultMoveError`,
+    ``refused``; nothing written): no vault in store mode there, a destination that is not an
+    empty folder, one inside the vault or holding it, inside a live save folder, the vault busy,
+    NMS Save Vault running. ``progress(done, total)`` after each file; run it on a worker
+    thread. Call :func:`set_app` first."""
+    if current().name == VAULT:
+        raise ValueError("name the app with set_app() before writing")
+    from . import vaultmove
+
+    root = Path(src_root) if src_root is not None else vault_dir()
+    return vaultmove.move_vault(root, dest_root, live_roots=live_save_dirs(), progress=progress,
+                                repoint=update_pointer, me=current().name)
 
 
 def game_running() -> bool | None:

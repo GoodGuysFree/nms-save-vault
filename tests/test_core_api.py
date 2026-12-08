@@ -222,6 +222,11 @@ PINNED = {
                                      "| None' = None, replace: 'bool' = False, vault_root: "
                                      "'str | Path | None' = None, include_storage: 'bool' = "
                                      "True) -> 'LiveZip'"),
+    "VaultMove": ("fields", ("path", "files", "bytes", "repointed", "left_behind"), ()),
+    "VaultMoveError": ("error", ("Exception", "BaseException")),
+    "move_vault": ("function", "(src_root: 'str | Path | None', dest_root: 'str | Path', *, "
+                               "progress: 'Callable[[int, int], None] | None' = None, "
+                               "update_pointer: 'bool' = True) -> 'VaultMove'"),
     "StorageBusy": ("error", ("StorageError", "Exception")),
     "StorageCopy": ("fields", ("id", "made", "label", "app", "why", "files"), ("bytes", "items")),
     "StorageError": ("error", ("Exception", "BaseException")),

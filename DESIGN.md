@@ -110,6 +110,8 @@ src/nms_save_vault/
     aliases.py    account-id -> display-name filter (accounts.ini); display only
     storage.py    the asset storage (NMS Savecraft's parked items): asset-storage/, its dated
                   copies in asset-storage-history/, an older copy put back
+    vaultmove.py  the whole vault into an empty folder: under every lock, staged beside it,
+                  each file read back, renamed into place, settings repointed, old removed
     store/        the version store: objects, manifests, upgrade, fold, copy-in, rollback, fsck
                   (docs/organizer/designs/D3-storage-version-store.md); thinning and pins
                   (docs/thinning.md)

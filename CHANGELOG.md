@@ -7,6 +7,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- Move your vault to another folder.
+  File > Choose vault folder... with an empty folder asks whether to move your vault there or
+  start a new one. A move copies everything, NMS Savecraft's storage included, checks each
+  file, and only then removes the old folder; stopped part way, the vault stays where it was.
+  NMS Savecraft follows the vault. Apps sharing the vault can move it too (`move_vault()`).
 - A parked base can go back into a save with no other base.
   NMS Savecraft gives a base it puts back into a save the owner the save's own bases carry. A
   save with no base of its player's now gives the owner of its player record instead, so NMS

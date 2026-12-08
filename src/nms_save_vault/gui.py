@@ -20,7 +20,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import __version__, theme, updates
-from .core import aliases, catalog, discover, locations, slotmap
+from .core import aliases, appinfo, catalog, discover, locations, slotmap
 from .core import operations as ops
 from .core import liveops
 from .core.liveops import classic, plan_promote
@@ -388,6 +388,54 @@ class ConfirmDialog(tk.Toplevel):
         self.answer = True
         self.ticked = bool(self._check.get())
         self.destroy()
+
+
+class ChoiceDialog(tk.Toplevel):
+    """A question with a button per answer (``choices``: key, label), then Cancel. ``answer``
+    is the key pressed, or None (Cancel, Esc, the window closed)."""
+
+    def __init__(self, master, title: str, message: str, choices: list[tuple[str, str]]):
+        super().__init__(master)
+        self.title(title)
+        self.transient(master)
+        self.resizable(False, False)
+        self.answer: str | None = None
+        buttons = ttk.Frame(self, padding=pxs(14, 0, 14, 12))
+        buttons.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side=tk.RIGHT)
+        self.buttons: dict[str, ttk.Button] = {}
+        for key, label in reversed(choices):
+            button = ttk.Button(buttons, text=label, command=lambda k=key: self._pick(k))
+            button.pack(side=tk.RIGHT, padx=pxs(0, 6))
+            self.buttons[key] = button
+        ttk.Label(self, text=message, justify="left", wraplength=px(620)).pack(
+            side=tk.TOP, anchor="w", padx=px(14), pady=pxs(14, 10))
+        self.bind("<Escape>", lambda _e: self.destroy())
+        self.bind("<Return>", lambda e: e.widget.invoke() if isinstance(e.widget, ttk.Button) else None)
+        self.update_idletasks()
+        x = master.winfo_rootx() + (master.winfo_width() - self.winfo_width()) // 2
+        y = master.winfo_rooty() + (master.winfo_height() - self.winfo_height()) // 3
+        self.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+        self.buttons[choices[0][0]].focus_set()
+        try:
+            if master.winfo_viewable():
+                self.wait_visibility()
+            self.grab_set()
+        except tk.TclError:
+            pass
+        self.wait_window()
+
+    def _pick(self, key: str) -> None:
+        self.answer = key
+        self.destroy()
+
+
+def _choose(master, title: str, message: str, choices: list[tuple[str, str]]) -> str | None:
+    """Ask with a button per answer; the key of the one pressed, or None. Tests replace it."""
+    return ChoiceDialog(master, title, aliases.redact(message), choices).answer
+
+
+MOVE_HERE, NEW_HERE = "move", "new"
 
 
 def _confirm(master, title: str, message: str, check: str | None = None,
@@ -851,8 +899,67 @@ class App(tk.Tk):
             return
         folder = filedialog.askdirectory(title="Choose the vault folder", mustexist=True,
                                          initialdir=str(self.vault.root))
-        if folder:
+        if not folder:
+            return
+        answer = self._move_or_new(Path(folder))
+        if answer == MOVE_HERE:
+            self.move_vault(Path(folder))
+        elif answer == NEW_HERE:
             self.switch_vault(Path(folder))
+
+    def _move_or_new(self, root: Path) -> str | None:
+        """An empty folder chosen while a vault is in use: move that vault there, or start a
+        new one there (GGF 2026-12-08: "Especially important if there are items in storage!").
+        Any other folder is simply used (:data:`NEW_HERE`)."""
+        from .core.store.versionstore import vault_mode
+
+        current = Path(self.vault.root)
+        empty = root.is_dir() and not any(root.iterdir())
+        if not empty or vault_mode(current) != "store" or not current.is_dir():
+            return NEW_HERE
+        summary = storagewin.read_summary(current)
+        held = "its backups, their history and your notes"
+        if summary is not None and summary.count:
+            held += f", and the {storagewin.items_text(summary.count)} in its storage"
+        return _choose(self, "Choose vault folder",
+                       f"That folder is empty. Move your vault into it, or start a new, empty "
+                       f"vault there?\n\nMove my vault here: everything in your vault ({held}) "
+                       f"goes into the new folder, each file checked, and the old folder is "
+                       f"removed. NMS Savecraft follows it.\n\nStart a new vault: your vault "
+                       f"stays where it is, with everything in it, and this window uses the new, "
+                       f"empty one.", [(MOVE_HERE, "Move my vault here"),
+                                       (NEW_HERE, "Start a new vault")])
+
+    def move_vault(self, root: Path) -> bool:
+        """Move the vault in use into the empty folder ``root`` (core/vaultmove.py), then use
+        it. False (and a message) when it was not moved; the vault is then as it was."""
+        from .core import vaultmove
+
+        title = "Move the vault"
+        if self._running_work() is not None:
+            _showinfo(title, "An operation is running. Move the vault once it has finished.")
+            return False
+        src, live = Path(self.vault.root), [Path(p) for p in self._live_paths()]
+        holder = self._run_worker(
+            lambda _force: vaultmove.move_vault(src, root, live_roots=live,
+                                                me=appinfo.VAULT),
+            False, "Moving the vault - please wait...")
+        err = holder.get("error")
+        if err is not None:
+            if not isinstance(err, vaultmove.VaultMoveError):
+                log.error("the vault could not be moved", exc_info=err)
+            _showerror(title, f"The vault was not moved: {err}" if not isinstance(
+                err, vaultmove.VaultMoveError) else str(err))
+            return False
+        done = holder["result"]
+        self.switch_vault(root)
+        text = (f"Your vault is in {root} now: {done.files} files, all checked.")
+        if done.left_behind:
+            text += (f"\n\n{len(done.left_behind)} files of the old folder could not be "
+                     f"removed; delete {src} yourself when you like. The vault does not need "
+                     "them.")
+        _showinfo(title, text)
+        return True
 
     def _vault_start_checks(self, vault_root: Path, notice_ms: int, offer_ms: int) -> None:
         """What opening a vault does first: an upgrade interrupted by a crash is cleaned up

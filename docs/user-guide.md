@@ -152,7 +152,13 @@ Created). Steam Cloud syncs the whole folder, so Steam has no per-save state to 
 
 The vault is the folder where the app keeps your backups. It lives outside the game's save
 folder, so the game never reads it and Steam never syncs it. **File > Choose vault folder...**
-picks another one, or starts a new vault in an empty folder.
+picks another one. When you choose an empty folder, the app asks whether to **move your vault
+there** or **start a new vault** there:
+
+* **Move my vault here** copies everything (backups, history, notes, NMS Savecraft's storage),
+  checks each file, and only then removes the old folder. If it is stopped part way, your vault
+  stays where it was. NMS Savecraft follows the vault to its new folder; close it first.
+* **Start a new vault** leaves your vault where it is and uses the new, empty one.
 
 **Space.** A new vault keeps each file once, so a backup costs only the files that changed.
 
