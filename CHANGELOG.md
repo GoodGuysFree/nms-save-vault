@@ -7,6 +7,12 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- A vault moved from its default folder stays found.
+  When NMS Savecraft moved NMS Save Vault's vault out of the folder it uses by default (one
+  never chosen in File > Choose vault folder), NMS Save Vault's settings were left naming no
+  vault, and it opened the old, empty folder. Now they name the vault's new folder. Nothing
+  was lost: the vault was whole in its new folder. First released as core 0.7.1.1.
+
 ## 0.7.1 - 2026-12-08
 
 - Move your vault to another folder.

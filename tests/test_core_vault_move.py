@@ -176,3 +176,28 @@ def test_only_a_named_app_moves_the_vault_through_the_api(world, tmp_path):
     finally:
         appinfo.set_app(previous.name, previous.version)
     assert storage.STORAGE_DIR in {p.name for p in world.iterdir()}
+
+
+def test_settings_that_use_the_default_vault_follow_it_when_it_is_the_one_moved(tmp_path,
+                                                                                monkeypatch):
+    """Savecraft 334: a default install's settings name no vault ("vault": null): NMS Save
+    Vault uses the default folder then. Moving that folder makes them name the new one; another
+    app's file, and the settings when another vault is moved, stay as they are."""
+    env = {"LOCALAPPDATA": str(tmp_path / "Local"), "APPDATA": str(tmp_path / "Roaming")}
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    host = platform.Host(platform.current_system(), tmp_path / "home", env)
+    settings = tmp_path / "Local" / "Programs" / "NMSSaveVault" / "state.json"
+    settings.parent.mkdir(parents=True)
+    settings.write_text(json.dumps({"vault": None, "sources": [], "theme": "dark"}),
+                        encoding="utf-8")
+    default, dest = tmp_path / "_SaveVault", tmp_path / "moved"
+    assert vaultmove.repoint_settings(tmp_path / "other", dest, host, default=default) == []
+    assert json.loads(settings.read_text(encoding="utf-8"))["vault"] is None
+    done = vaultmove.repoint_settings(default, dest, host, default=default)
+    assert done == [settings]
+    assert json.loads(settings.read_text(encoding="utf-8")) == {
+        "vault": str(dest), "sources": [], "theme": "dark"}
+    back = vaultmove.repoint_settings(dest, default, host, default=default)   # and back home
+    assert back == [settings]
+    assert json.loads(settings.read_text(encoding="utf-8"))["vault"] == str(default)

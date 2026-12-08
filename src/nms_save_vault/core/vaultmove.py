@@ -200,15 +200,31 @@ def move_vault(src: str | Path, dest: str | Path, *, live_roots: Iterable[Path] 
     return VaultMove(dest, total, size, repointed, tuple(left))
 
 
-def repoint_settings(src: Path, dest: Path, host: platform.Host | None = None) -> list[Path]:
+def repoint_settings(src: Path, dest: Path, host: platform.Host | None = None, *,
+                     default: Path | None = None) -> list[Path]:
     """Make every settings file that names the vault ``src`` name ``dest``: NMS Save Vault's
     ``state.json`` files and the pointer other apps read (and the ``state.json`` it names).
-    Only the ``vault`` field changes. Returns the files changed."""
-    paths = list(state.state_candidates(host))
+    When ``src`` is the default vault folder (``default``, else
+    :func:`locations.default_vault_dir`), NMS Save Vault's settings that name no vault use it
+    (Savecraft 334: a default install's ``"vault": null``), so they name ``dest`` too. Only the
+    ``vault`` field changes. Returns the files changed."""
+    from . import locations
+
+    candidates = list(state.state_candidates(host))
+    paths = list(candidates)
     pointer = state.pointer_path(host)
     named = state._read_json(pointer).get("state")
     if isinstance(named, str) and named.strip():
         paths.append(Path(named))
+    # NMS Save Vault's own settings (not this process's state.json, which in another app is
+    # that app's): the installed app's, a run from source's, the one the pointer names
+    vaults = [Path(named)] if isinstance(named, str) and named.strip() else []
+    vaults += [p for p in candidates[2:]]
+    theirs = {os.path.normcase(os.path.abspath(p)) for p in vaults}
+    try:
+        at_default = safety.same_path(src, default or locations.default_vault_dir())
+    except OSError:
+        at_default = False
     done, seen = [], set()
     for path in paths:
         key = os.path.normcase(os.path.abspath(path))
@@ -219,8 +235,13 @@ def repoint_settings(src: Path, dest: Path, host: platform.Host | None = None) -
             raw = json.loads(path.read_bytes().decode("utf-8-sig"))
         except (OSError, ValueError):
             continue
-        vault = raw.get("vault") if isinstance(raw, dict) else None
-        if not isinstance(vault, str) or not safety.same_path(vault, src):
+        if not isinstance(raw, dict):
+            continue
+        vault = raw.get("vault")
+        names_src = isinstance(vault, str) and vault.strip() and safety.same_path(vault, src)
+        uses_default = (at_default and key in theirs and "sources" in raw
+                        and (vault is None or (isinstance(vault, str) and not vault.strip())))
+        if not (names_src or uses_default):
             continue
         raw["vault"] = str(dest)
         try:
