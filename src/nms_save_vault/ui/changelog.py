@@ -87,6 +87,21 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.7.1 - 2026-12-08
+
+- Move your vault to another folder.
+  File > Choose vault folder... with an empty folder asks whether to move your vault there or
+  start a new one. A move copies everything, NMS Savecraft's storage included, checks each
+  file, and only then removes the old folder; stopped part way, the vault stays where it was.
+  NMS Savecraft follows the vault. Apps sharing the vault can move it too (`move_vault()`).
+- A parked base can go back into a save with no other base.
+  NMS Savecraft gives a base it puts back into a save the owner the save's own bases carry. A
+  save with no base of its player's now gives the owner of its player record instead, so NMS
+  Savecraft keeps no owner ids of its own in its storage. On Xbox and GOG one of those ids
+  comes from the player's newest discovery or settlement; a save with none is still refused.
+  Additive: the core's API version stays 1. First released as core 0.7.0.1 (Steam) and
+  0.7.0.2 (Xbox and GOG).
+
 ## 0.7.0 - 2026-12-06
 
 - A storage for parked items, kept with your backups.

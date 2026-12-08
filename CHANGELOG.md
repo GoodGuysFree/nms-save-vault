@@ -7,6 +7,8 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-08
+
 - Move your vault to another folder.
   File > Choose vault folder... with an empty folder asks whether to move your vault there or
   start a new one. A move copies everything, NMS Savecraft's storage included, checks each
