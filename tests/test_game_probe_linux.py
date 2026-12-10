@@ -86,7 +86,53 @@ def test_linux_answers_from_proc(proc, monkeypatch):
     assert safety.is_game_running() is True
 
 
-def test_macos_still_cannot_tell(monkeypatch):
+class _Ps:
+    """``ps -axo comm=`` as macOS answers it: each process's executable path, or name."""
+
+    def __init__(self, lines, returncode=0, error=None):
+        self.lines, self.returncode, self.error, self.asked = lines, returncode, error, []
+
+    def __call__(self, args, **_kw):
+        self.asked.append(args)
+        if self.error is not None:
+            raise self.error
+        from types import SimpleNamespace
+        return SimpleNamespace(returncode=self.returncode,
+                               stdout="\n".join(self.lines).encode("utf-8"))
+
+
+MAC_PROCESSES = ["/sbin/launchd", "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+                 "/Applications/Steam.app/Contents/MacOS/steam_osx", "zsh"]
+MAC_GAME = ("/Users/me/Library/Application Support/Steam/steamapps/common/No Man's Sky/"
+            "No Man's Sky.app/Contents/MacOS/No Man's Sky")
+
+
+def _on_mac(monkeypatch, ps):
     monkeypatch.setattr(safety.sys, "platform", "darwin")
+    monkeypatch.setattr(safety, "_process_names", safety._posix_process_names)
+    monkeypatch.setattr(safety, "_ps_process_names",
+                        lambda run=None, real=safety._ps_process_names: real(ps))
+
+
+def test_macos_answers_from_ps(monkeypatch):
+    """Savecraft 348: on a Mac every save opened read-only, as the check could not tell. The
+    game's Mac name is a guess (GGF 2026-12-10: no Mac to check it on)."""
+    ps = _Ps(MAC_PROCESSES)
+    _on_mac(monkeypatch, ps)
+    assert safety.is_game_running() is False
+    assert ps.asked == [["/bin/ps", "-axo", "comm="]]
+    ps.lines = [*MAC_PROCESSES, MAC_GAME]
+    assert safety.is_game_running() is True
+
+
+def test_macos_cannot_tell_when_ps_fails(monkeypatch):
+    for ps in (_Ps([], error=FileNotFoundError(2, "no ps")), _Ps(MAC_PROCESSES, returncode=1),
+               _Ps([])):
+        _on_mac(monkeypatch, ps)
+        assert safety.is_game_running() is None
+
+
+def test_another_system_still_cannot_tell(monkeypatch):
+    monkeypatch.setattr(safety.sys, "platform", "sunos5")
     monkeypatch.setattr(safety, "_process_names", safety._posix_process_names)
     assert safety.is_game_running() is None

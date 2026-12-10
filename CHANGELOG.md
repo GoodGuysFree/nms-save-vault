@@ -7,6 +7,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- On a Mac, the app can tell whether the game is running.
+  It could not before, so NMS Savecraft on a Mac opened every save read-only. The game's
+  program name on a Mac is our best guess, untested so far: if the app says the game is
+  closed while it runs (or the other way round), please tell us. First released as core
+  0.7.1.2.
 - A vault moved from its default folder stays found.
   When NMS Savecraft moved NMS Save Vault's vault out of the folder it uses by default (one
   never chosen in File > Choose vault folder), NMS Save Vault's settings were left naming no

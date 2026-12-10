@@ -32,6 +32,12 @@ log = logging.getLogger(__name__)
 # The game executable is "NMS.exe" for the Steam, GOG and Microsoft Store / Game Pass editions
 # (the same HelloGames game, packaged differently), so this one name covers all three.
 NMS_PROCESS_NAME = "NMS.exe"
+#: The game's process on macOS, where it runs natively as the app "No Man's Sky.app": its
+#: executable, Contents/MacOS/No Man's Sky. A GUESS from the bundle's name (GGF 2026-12-10: no
+#: Mac to check it on); a Mac player's report confirms or corrects it.
+NMS_MAC_PROCESS_NAMES = ("No Man's Sky",)
+#: The ``ps`` that lists every process's executable on macOS (its full path, or its name).
+PS_COMMAND = ("/bin/ps", "-axo", "comm=")
 
 
 def is_game_running() -> bool | None:
@@ -43,8 +49,8 @@ def is_game_running() -> bool | None:
         names = _process_names()
     except OSError:
         return None
-    wanted = NMS_PROCESS_NAME.lower()
-    return any(name.lower() == wanted for name in names)
+    wanted = {n.lower() for n in (NMS_PROCESS_NAME, *NMS_MAC_PROCESS_NAMES)}
+    return any(name.lower() in wanted for name in names)
 
 
 if os.name == "nt":
@@ -120,11 +126,37 @@ PROC_ROOT = Path("/proc")
 
 def _posix_process_names() -> list[str]:
     """Off Windows: Linux reads :data:`PROC_ROOT` (GGF 2026-11-28: with no probe at all the
-    answer was always "cannot tell", and Savecraft stayed read-only with the game closed).
-    Other systems (macOS) raise OSError: cannot tell yet."""
+    answer was always "cannot tell", and Savecraft stayed read-only with the game closed);
+    macOS asks ``ps`` (:func:`_ps_process_names`, Savecraft 348). Other systems raise
+    OSError: cannot tell yet."""
     if sys.platform.startswith("linux"):
         return _proc_process_names(PROC_ROOT)
+    if sys.platform == "darwin":
+        return _ps_process_names()
     raise OSError(errno.ENOSYS, "no game-process probe on this platform yet")
+
+
+def _ps_process_names(run=None) -> list[str]:
+    """Every process's executable name on macOS, from :data:`PS_COMMAND`: the last part of
+    each path it lists (``.../No Man's Sky.app/Contents/MacOS/No Man's Sky`` gives ``No Man's
+    Sky``). ``ps`` that fails, cannot run or lists nothing raises OSError: cannot tell."""
+    import subprocess
+
+    try:
+        done = (run or subprocess.run)(list(PS_COMMAND), capture_output=True, timeout=10,
+                                       check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise OSError(errno.EIO, f"ps could not run: {exc}") from exc
+    if done.returncode != 0:
+        raise OSError(errno.EIO, f"ps failed ({done.returncode})")
+    names = []
+    for line in done.stdout.decode("utf-8", "replace").splitlines():
+        line = line.strip()
+        if line:
+            names.append(line.rsplit("/", 1)[-1])
+    if not names:
+        raise OSError(errno.ENOENT, "ps lists no process")
+    return names
 
 
 def _proc_process_names(root: Path) -> list[str]:
