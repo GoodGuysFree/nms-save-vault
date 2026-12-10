@@ -7,6 +7,8 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+## 0.7.2 - 2026-12-10
+
 - See what's new before you update.
   The bar that offers a new version has a What's new button: it shows what changed in every
   version since yours, from the release notes on GitHub, and you install the update (or skip

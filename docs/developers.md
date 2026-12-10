@@ -5,7 +5,7 @@ Back to the [README](../README.md). The design and the verified save-format fact
 
 ## Status
 
-Working, with 3730 tests. The save format and every operation are tested against real save
+Working, with 3743 tests. The save format and every operation are tested against real save
 files and in a temporary sandbox. Xbox writes, including moves between Steam and Xbox, are
 checked in the real game. Before each release, the kill tests stop every restore and backup at
 every step and check the saves come out whole.

@@ -87,6 +87,23 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.7.2 - 2026-12-10
+
+- See what's new before you update.
+  The bar that offers a new version has a What's new button: it shows what changed in every
+  version since yours, from the release notes on GitHub, and you install the update (or skip
+  it) from that same window.
+- On a Mac, the app can tell whether the game is running.
+  It could not before, so NMS Savecraft on a Mac opened every save read-only. The game's
+  program name on a Mac is our best guess, untested so far: if the app says the game is
+  closed while it runs (or the other way round), please tell us. First released as core
+  0.7.1.2.
+- A vault moved from its default folder stays found.
+  When NMS Savecraft moved NMS Save Vault's vault out of the folder it uses by default (one
+  never chosen in File > Choose vault folder), NMS Save Vault's settings were left naming no
+  vault, and it opened the old, empty folder. Now they name the vault's new folder. Nothing
+  was lost: the vault was whole in its new folder. First released as core 0.7.1.1.
+
 ## 0.7.1 - 2026-12-08
 
 - Move your vault to another folder.
