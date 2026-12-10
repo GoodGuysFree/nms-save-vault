@@ -7,6 +7,10 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- See what's new before you update.
+  The bar that offers a new version has a What's new button: it shows what changed in every
+  version since yours, from the release notes on GitHub, and you install the update (or skip
+  it) from that same window.
 - On a Mac, the app can tell whether the game is running.
   It could not before, so NMS Savecraft on a Mac opened every save read-only. The game's
   program name on a Mac is our best guess, untested so far: if the app says the game is

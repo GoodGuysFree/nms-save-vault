@@ -94,3 +94,10 @@ STORAGE_COPY = "Keep a copy of the storage in the vault now; made only when it c
 STORAGE_PUT_BACK = ("Put the storage back as it was in the selected copy; the storage as it is "
                     "now is kept as a copy first.")
 STORAGE_BAR = "Items NMS Savecraft parked in the vault. Click to see the storage's copies."
+
+
+# An update on offer: its notes, and the choice made in that window.
+WHATS_NEW = "Read what changed in every version since yours, then install it or not."
+INSTALL_FROM_NOTES = ("Download this version from GitHub, check it, and restart on it. Your "
+                      "settings, vault and saves are not touched.")
+PAGE_FROM_NOTES = "Open this version's download page on GitHub."

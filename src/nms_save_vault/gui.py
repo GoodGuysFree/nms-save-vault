@@ -48,6 +48,7 @@ from .ui.organizer.view import OrganizerView
 from .ui import thinning as thin_words
 from .ui import changelog, whatsnew
 from .ui.settings import SettingsWindow
+from .ui.updatenotes import UpdateNotesWindow
 from .ui import storagewin
 from .ui.storagewin import StorageWindow
 from .ui.thinning import ThinWindow
@@ -1204,6 +1205,9 @@ class App(tk.Tk):
         self.install_button = ttk.Button(
             self.banner, text="Install update", command=self.on_install_update
         )
+        self.whats_new_button = ttk.Button(self.banner, text="What's new",
+                                           command=self.open_update_notes)
+        tip(self.whats_new_button, buttontips.WHATS_NEW)
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill=tk.BOTH, expand=True, pady=pxs(2, 0))
@@ -1811,17 +1815,32 @@ class App(tk.Tk):
             self.install_button.pack(side=tk.RIGHT, padx=pxs(0, 6))
         else:
             self.install_button.pack_forget()
+        self.whats_new_button.pack_forget()
+        self.whats_new_button.pack(side=tk.RIGHT, padx=pxs(0, 6))
         self.banner.pack(side=tk.TOP, fill=tk.X, padx=px(6), pady=pxs(0, 4), before=self.notebook)
 
     def _hide_banner(self) -> None:
         self.banner.pack_forget()
+
+    def open_update_notes(self) -> UpdateNotesWindow | None:
+        """The banner's What's new (GGF 2026-12-10): every version's notes since this one, read
+        from GitHub, with the update's own buttons, so the choice is made there."""
+        release = getattr(self, "_release", None)
+        if release is None:
+            return None
+        self.update_notes = UpdateNotesWindow(
+            self, worker=self.worker, themed=self.themed, release=release,
+            can_install=updates.can_install(release)[0],
+            on_install=lambda: self.on_install_update(confirm=False),
+            on_page=self._open_releases)
+        return self.update_notes
 
     def _open_releases(self) -> None:
         webbrowser.open(getattr(self, "_release_url", updates.RELEASES_PAGE))
 
     # --- installing an update ------------------------------------------------
 
-    def on_install_update(self) -> None:
+    def on_install_update(self, confirm: bool = True) -> None:
         """Download the new release, verify it, and hand off to the updater.
 
         The program cannot overwrite its own running files, so the last step is to start a
@@ -1839,7 +1858,7 @@ class App(tk.Tk):
             return
 
         size = f" (about {release.asset_size / 1_048_576:.0f} MB)" if release.asset_size else ""
-        if not _askyesno(
+        if confirm and not _askyesno(
             "Install update",
             f"Download and install version {release.version}{size}?\n\n"
             f"It is downloaded from GitHub and checked before anything is replaced. "

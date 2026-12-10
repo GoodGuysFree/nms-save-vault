@@ -42,6 +42,8 @@ ON = "on"
 OFF = "off"
 
 API_LATEST = "https://api.github.com/repos/GoodGuysFree/nms-save-vault/releases/latest"
+#: Every release, newest first (one page holds them): their notes for What's new.
+API_RELEASES = "https://api.github.com/repos/GoodGuysFree/nms-save-vault/releases?per_page=100"
 RELEASES_PAGE = "https://github.com/GoodGuysFree/nms-save-vault/releases/latest"
 
 TIMEOUT_SECONDS = 6
@@ -94,6 +96,57 @@ class Release:
     @property
     def has_asset(self) -> bool:
         return bool(self.asset_url)
+
+
+@dataclass(frozen=True)
+class ReleaseNotes:
+    """One app release's notes as GitHub has them: its version, the day it was published
+    (``YYYY-MM-DD``, or empty) and the text (GitHub markdown)."""
+    version: str
+    date: str
+    body: str
+
+
+def _get_json(url: str, timeout: int) -> object:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": _USER_AGENT, "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise UpdateCheckError(f"GitHub returned HTTP {exc.code}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise UpdateCheckError(f"could not reach GitHub: {exc}") from exc
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise UpdateCheckError(f"unexpected response from GitHub: {exc}") from exc
+
+
+_APP_TAG = re.compile(r"[vV]\d+(\.\d+)*")
+
+
+def fetch_notes(current: str, latest: str, url: str = API_RELEASES,
+                timeout: int = TIMEOUT_SECONDS) -> list[ReleaseNotes]:
+    """The notes of every app release newer than ``current`` up to ``latest``, newest first
+    (GGF 2026-12-10: "all of the changes since their version until this new version"). The
+    core library's own releases (``core-v...``), drafts and pre-releases are left out. One
+    read from GitHub, as the update check makes. Raises :class:`UpdateCheckError`."""
+    payload = _get_json(url, timeout)
+    if not isinstance(payload, list):
+        raise UpdateCheckError("unexpected response from GitHub: not a list of releases")
+    top = parse_version(latest)
+    out = []
+    for item in payload:
+        if not isinstance(item, dict) or item.get("draft") or item.get("prerelease"):
+            continue
+        tag = str(item.get("tag_name") or "")
+        if not _APP_TAG.fullmatch(tag):
+            continue
+        version = tag.lstrip("vV")
+        if not is_newer(version, current) or parse_version(version) > top:
+            continue
+        out.append(ReleaseNotes(version, str(item.get("published_at") or "")[:10],
+                                str(item.get("body") or "")))
+    return sorted(out, key=lambda n: parse_version(n.version), reverse=True)
 
 
 def parse_version(text: str) -> tuple[int, ...]:

@@ -260,6 +260,9 @@ Names are for display only: they do not change how saves are found or written.
   asks GitHub once a day, at startup, whether a newer version exists, and shows a bar if so.
   Nothing about you or your saves is sent. **Tools > Check for updates...** checks now; **Tools
   > Check for updates automatically** turns the daily check on or off.
+* **What's new**, on that bar, shows what changed in every version since yours, read from the
+  release notes on GitHub, with **Install update** (or **Open download page**) and **Not now**
+  in the same window.
 * **Installing an update** (Windows): the bar's **Install update** button downloads the new
   version, checks it is genuine, then closes the app, swaps the files and reopens. Your
   settings, vault and saves are not touched. If anything goes wrong it puts the old version
