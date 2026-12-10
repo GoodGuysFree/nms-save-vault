@@ -33,9 +33,11 @@ log = logging.getLogger(__name__)
 # (the same HelloGames game, packaged differently), so this one name covers all three.
 NMS_PROCESS_NAME = "NMS.exe"
 #: The game's process on macOS, where it runs natively as the app "No Man's Sky.app": its
-#: executable, Contents/MacOS/No Man's Sky. A GUESS from the bundle's name (GGF 2026-12-10: no
-#: Mac to check it on); a Mac player's report confirms or corrects it.
-NMS_MAC_PROCESS_NAMES = ("No Man's Sky",)
+#: executable, Contents/MacOS/<name>. The names are GUESSES (GGF 2026-12-10: no Mac to check
+#: on); any executable inside the bundle (:data:`NMS_MAC_BUNDLE`) counts too, whatever its
+#: name (Savecraft 353). A Mac player's report confirms or corrects them.
+NMS_MAC_PROCESS_NAMES = ("No Man's Sky", "NMS")
+NMS_MAC_BUNDLE = "/No Man's Sky.app/Contents/MacOS/"
 #: The ``ps`` that lists every process's executable on macOS (its full path, or its name).
 PS_COMMAND = ("/bin/ps", "-axo", "comm=")
 
@@ -139,7 +141,9 @@ def _posix_process_names() -> list[str]:
 def _ps_process_names(run=None) -> list[str]:
     """Every process's executable name on macOS, from :data:`PS_COMMAND`: the last part of
     each path it lists (``.../No Man's Sky.app/Contents/MacOS/No Man's Sky`` gives ``No Man's
-    Sky``). ``ps`` that fails, cannot run or lists nothing raises OSError: cannot tell."""
+    Sky``); an executable inside the game's bundle (:data:`NMS_MAC_BUNDLE`) is listed as the
+    game's first name too, whatever it is called. ``ps`` that fails, cannot run or lists
+    nothing raises OSError: cannot tell."""
     import subprocess
 
     try:
@@ -154,6 +158,8 @@ def _ps_process_names(run=None) -> list[str]:
         line = line.strip()
         if line:
             names.append(line.rsplit("/", 1)[-1])
+            if NMS_MAC_BUNDLE.lower() in line.lower():
+                names.append(NMS_MAC_PROCESS_NAMES[0])
     if not names:
         raise OSError(errno.ENOENT, "ps lists no process")
     return names

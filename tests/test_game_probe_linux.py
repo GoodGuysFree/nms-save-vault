@@ -125,6 +125,15 @@ def test_macos_answers_from_ps(monkeypatch):
     assert safety.is_game_running() is True
 
 
+def test_macos_knows_the_game_by_its_bundle_whatever_the_program_is_called(monkeypatch):
+    """Savecraft 353: the name is a guess; any program inside the game's app bundle is it."""
+    ps = _Ps([*MAC_PROCESSES, "/Applications/No Man's Sky.app/Contents/MacOS/HelloGames"])
+    _on_mac(monkeypatch, ps)
+    assert safety.is_game_running() is True
+    ps.lines = [*MAC_PROCESSES, "NMS"]                  # a bare name, as ps may print it
+    assert safety.is_game_running() is True
+
+
 def test_macos_cannot_tell_when_ps_fails(monkeypatch):
     for ps in (_Ps([], error=FileNotFoundError(2, "no ps")), _Ps(MAC_PROCESSES, returncode=1),
                _Ps([])):
