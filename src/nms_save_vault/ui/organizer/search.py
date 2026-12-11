@@ -20,7 +20,7 @@ from ..dialogs import bind_escape, focus_first
 from ..dpi import fit_to_content, px, pxs
 from ..redact import RedactingTreeview, rtitle, set_label
 from ..themeaware import ThemeRegistry
-from ..worker import UiWorker
+from ..worker import UiWorker, release_tk_variables
 from .history import where_text
 from .words import find_row, line_name, version_numbers
 
@@ -163,6 +163,10 @@ class SearchWindow(tk.Toplevel):
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.tree.bind("<Double-1>", lambda _e: self.show_selected())
         self.tree.bind("<Return>", lambda _e: (self.show_selected(), "break")[1])
+
+    def destroy(self) -> None:
+        release_tk_variables(self)        # never freed later on another thread (VAULT-11)
+        super().destroy()
 
     def apply_palette(self, p) -> None:
         self.tree.tag_configure("odd", background=p["zebra"])

@@ -27,6 +27,7 @@ from ..redact import RedactingTreeview, rtext, rtitle, set_label
 from ..themeaware import ThemeRegistry
 from .lanes import LaneCell, lane_cells, lane_width
 from .. import buttontips
+from ..pointer import bind_context_menu
 from ..tooltip import Tooltip, tip
 from ..tooltip import tip as hover          # 'tip' is a row there
 from .words import (NOT_LINKED_TIP, PIN_LABEL, PIN_MARK, UNPIN_LABEL, edited_by_words, line_name,
@@ -490,7 +491,7 @@ class HistoryWindow(tk.Toplevel):
         self.dated_tip = Tooltip(self.tree, lambda _w, iid: NOT_LINKED_TIP if (
             self.rows.get(iid) is not None and self.rows[iid].key == ("sec", "dated")) else "")
         self.tree.bind("<Button-1>", self._clicked, add="+")
-        self.tree.bind("<Button-3>", self._right_click)
+        bind_context_menu(self.tree, self._right_click)
         for key in ("<Shift-F10>", "<App>"):
             try:
                 self.tree.bind(key, self._menu_key)

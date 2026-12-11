@@ -8,12 +8,12 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
-from .. import __version__, updates
+from .. import __version__, theme, updates
 from . import buttontips
-from .dialogs import cap_minsize, keep_on_screen
+from .dialogs import cap_minsize, focus_first, keep_on_screen
 from .dpi import px, pxs
 from .organizer.ops import _Dialog
-from .redact import set_label
+from .redact import rtext, set_label
 from .themeaware import ThemeRegistry
 from .tooltip import tip
 from .worker import UiWorker, weak
@@ -68,11 +68,12 @@ class UpdateNotesWindow(_Dialog):
         self.text.configure(yscrollcommand=scroll.set)
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.text.tag_configure("version", font=("TkHeadingFont",), spacing1=px(8),
+        self.text.tag_configure("version", font=theme.HEADING_FONT, spacing1=px(8),
                                 spacing3=px(4))
         self._show(READING)
         cap_minsize(self, 640, 420)
         keep_on_screen(self)
+        focus_first(self, self.go)
         self._ready()
         worker.submit(fetch or updates.fetch_notes, __version__, release.version,
                       on_done=weak(self._loaded), on_error=weak(self._failed),
@@ -81,7 +82,7 @@ class UpdateNotesWindow(_Dialog):
     def _show(self, text: str) -> None:
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
-        self.text.insert("end", text)
+        rtext(self.text, "end", text)
         self.text.configure(state="disabled")
 
     def _loaded(self, notes: list[updates.ReleaseNotes]) -> None:
@@ -90,14 +91,14 @@ class UpdateNotesWindow(_Dialog):
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
         if not notes:
-            self.text.insert("end", "GitHub has no notes for these versions. The download page "
+            rtext(self.text, "end", "GitHub has no notes for these versions. The download page "
                                     "has the details.")
         for n, note in enumerate(notes):
             if n:
-                self.text.insert("end", "\n\n")
+                rtext(self.text, "end", "\n\n")
             when = f"  ({note.date})" if note.date else ""
-            self.text.insert("end", f"Version {note.version}{when}\n", "version")
-            self.text.insert("end", plain(note.body) or "(no notes)")
+            rtext(self.text, "end", f"Version {note.version}{when}\n", "version")
+            rtext(self.text, "end", plain(note.body) or "(no notes)")
         self.text.configure(state="disabled")
         self.text.see("1.0")
 

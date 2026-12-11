@@ -256,6 +256,7 @@ def test_a_notes_window_follows_a_combine_and_never_saves_under_a_gone_save_file
         nw.save_note()
         _wait(gui_app, lambda: notes.save_note(PID) is not None
               and "typed while combining" in notes.save_note(PID).text)
+        _wait(gui_app, lambda: nw._sent is None)      # the window has had the answer too
         assert notes.save_note(OTHER_PID) is None
     finally:
         nw.destroy()

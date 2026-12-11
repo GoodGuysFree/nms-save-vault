@@ -39,6 +39,7 @@ from .ui.redact import RedactingTreeview
 from .ui.menubar import MenuStrip
 from .ui.menuhint import bind_menu_hints
 from .ui import buttontips
+from .ui.pointer import bind_context_menu
 from .ui.tooltip import TOOLTIP_STYLE, Tooltip, tip
 from .ui.organizer.words import (FREE_OLD_TIP, PIN_LABEL, PIN_MARK, PROMOTE_TIP,
                                  SLOT_MARKERS_TIP, UNPIN_LABEL, VAULT_UPGRADE_TIP)
@@ -942,11 +943,19 @@ class App(tk.Tk):
             _showinfo(title, "An operation is running. Move the vault once it has finished.")
             return False
         src, live = Path(self.vault.root), [Path(p) for p in self._live_paths()]
+        # The search index reads the vault's files: its jobs stop for the move, so none holds
+        # one open while the old folder is removed (REVIEW_NMSVAULT VAULT-14).
+        view = self.__dict__.get("organizer_view")
+        facts = getattr(getattr(view, "organizer", None), "facts", None)
+        if facts is not None and hasattr(facts, "cancel"):
+            facts.cancel()
         holder = self._run_worker(
             lambda _force: vaultmove.move_vault(src, root, live_roots=live,
                                                 me=appinfo.VAULT),
             False, "Moving the vault - please wait...")
         err = holder.get("error")
+        if err is not None and facts is not None and hasattr(facts, "resume"):
+            facts.resume()                    # not moved: the index goes on where it was
         if err is not None:
             if not isinstance(err, vaultmove.VaultMoveError):
                 log.error("the vault could not be moved", exc_info=err)
@@ -1428,7 +1437,7 @@ class App(tk.Tk):
         self._sort_reverse: bool = True
 
         for tree in (self.live_tree, self.backup_tree):
-            tree.bind("<Button-3>", self._on_right_click)
+            bind_context_menu(tree, self._on_right_click)
             for key in ("<Shift-F10>", "<App>"):
                 try:
                     tree.bind(key, self._on_menu_key)
@@ -2794,9 +2803,15 @@ class App(tk.Tk):
 
     def _run_and_show(self, fn, *, success: str, message: str, warnings) -> None:
         holder = self._run_worker(fn, False, message)
-        if isinstance(holder.get("error"), ops.GameRunningError):
-            if not _askyesno("Game running", "No Man's Sky appears to be running.\nProceed anyway (risky)?",
-                             default="no"):
+        err = holder.get("error")
+        if isinstance(err, ops.GameRunningError):
+            if not err.unknown:            # it runs: a write is never made (REVIEW VAULT-10)
+                _showerror("Game running", "No Man's Sky is running. Close the game, then try "
+                                           "again. Nothing was changed.")
+                return
+            if not _askyesno("Game running?", "It could not be checked whether No Man's Sky is "
+                                              "running. Go on only if you are sure it is "
+                                              "closed.\n\nGo on?", default="no"):
                 return
             holder = self._run_worker(fn, True, message)
 

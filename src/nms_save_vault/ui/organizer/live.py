@@ -33,6 +33,7 @@ from ..fmt import local_time, play_time
 from ..redact import ctext, shown
 from ..themeaware import ThemeRegistry
 from .. import buttontips
+from ..pointer import bind_context_menu, bind_wheel
 from ..tooltip import Tooltip, tip
 from .words import NO_BACKUP_TIP, edited_by_words, slot_words, store_colour
 
@@ -229,12 +230,12 @@ class LiveArea(ttk.Frame):
         # theirs): packed right of the canvas then.
         self.scroll = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._scrolled)
-        self.canvas.bind("<MouseWheel>", self._wheel, add="+")
+        bind_wheel(self.canvas, self._wheel)
         self.canvas.bind("<Configure>", lambda _e: self.redraw())
         self.canvas.bind("<Motion>", self._on_motion, add="+")
         self.canvas.bind("<Leave>", lambda _e: self._hover(None), add="+")
         self.canvas.bind("<Button-1>", self._on_click)
-        self.canvas.bind("<Button-3>", self._on_right_click)
+        bind_context_menu(self.canvas, self._on_right_click)
         for key in CONTEXT_KEYS:
             try:
                 self.canvas.bind(key, self._on_menu_key)

@@ -36,6 +36,7 @@ from ..fmt import local_time, play_time
 from ..redact import RedactingTreeview
 from ..themeaware import ThemeRegistry
 from .. import buttontips
+from ..pointer import bind_context_menu
 from ..tooltip import Tooltip, tip
 from . import factsui
 from .lanes import lane_cells, lane_width
@@ -447,7 +448,7 @@ class OrganizerTable(ttk.Frame):
         self.tree.bind("<<TreeviewClose>>", lambda _e: self._opened(self.tree.focus(), False))
         self.tree.bind("<Button-1>", self._on_click, add="+")
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
-        self.tree.bind("<Button-3>", self._context_menu)
+        bind_context_menu(self.tree, self._context_menu)
         for key in CONTEXT_KEYS:
             try:
                 self.tree.bind(key, self._context_key)

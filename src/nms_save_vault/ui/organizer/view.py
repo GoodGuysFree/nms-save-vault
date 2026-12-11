@@ -148,6 +148,7 @@ class OrganizerView(ttk.Frame):
         self.recovery_dialog: RecoveryDialog | None = None
         self._recovery_checked = False
         self._facts_refresh_at = 0.0
+        self._facts_refresh_due = False
         self.banner: ttk.Frame | None = None
         self.organizer: Organizer | None = None
         self._reopen_organizer = False
@@ -345,6 +346,30 @@ class OrganizerView(ttk.Frame):
             self.banner = factsui.first_run_banner(self.top_slot, dismiss)
             self.banner.pack(side=tk.TOP, fill=tk.X, padx=px(6), pady=pxs(2, 0))
 
+    FACTS_REFRESH_S = 3.0          # while facts arrive, the table is redrawn at most this often
+
+    def _refresh_facts(self, *, throttled: bool = False) -> None:
+        """Redraw the table for new facts: at once, or (``throttled``, a burst of index
+        results) at most every :data:`FACTS_REFRESH_S`, with one more when the burst has
+        passed (REVIEW_NMSVAULT VAULT-16: every result redrew the whole table)."""
+        now = time.monotonic()
+        wait = self._facts_refresh_at + self.FACTS_REFRESH_S - now
+        if throttled and wait > 0:
+            if not self._facts_refresh_due:
+                self._facts_refresh_due = True
+                self.after(int(wait * 1000) + 1, self._facts_refresh_late)
+            return
+        self._facts_refresh_at = now
+        self.table.refresh()
+
+    def _facts_refresh_late(self) -> None:
+        self._facts_refresh_due = False
+        try:
+            if self.winfo_exists():
+                self._refresh_facts()
+        except tk.TclError:
+            pass
+
     def _index_events(self, events: list) -> None:
         """Rows update in place as facts arrive; the facts sort re-sorts at most every 3 s."""
         for e in events:
@@ -353,8 +378,10 @@ class OrganizerView(ttk.Frame):
             elif e.kind in ("deep-ready", "failed"):
                 self._deep_asked.pop(e.vid, None)
         kinds = {e.kind for e in events}
-        if kinds & {"indexed", "failed", "stale", "warmed", "changes", "finished", "cleared"}:
-            self.table.refresh()           # values and the facts sort, in memory: no rescan
+        if kinds & {"stale", "warmed", "finished", "cleared"}:
+            self._refresh_facts()          # values and the facts sort, in memory: no rescan
+        elif kinds & {"indexed", "failed", "changes"}:
+            self._refresh_facts(throttled=True)
         history = self.histories.history
         if history is not None and history.winfo_exists():
             history.on_index_events(events)

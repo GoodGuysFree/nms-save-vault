@@ -282,3 +282,28 @@ def test_the_window_shows_the_diff_with_green_and_struck_red_text(world, gui_app
         _wait(gui_app, lambda: N.NO_SNAPSHOT in win.snapshot.get("1.0", "end"))
     finally:
         win.destroy()
+
+
+def test_a_save_that_ends_after_the_window_closed_still_tells_the_organizer(window):
+    """REVIEW_NMSVAULT VAULT-11: the note was saved; the Organizer must show it."""
+    window.destroy()
+    window._note_saved(None)
+    window._version_saved(None)
+    window._note_failed(RuntimeError("late"))           # and a late failure is no error
+    assert window.saved == [1, 1]
+
+
+def test_unsaved_version_edits_are_asked_about(window):
+    """REVIEW_NMSVAULT VAULT-15: a label typed and not saved was dropped without a word."""
+    heads = list(window._rows)
+    assert len(heads) >= 2
+    window.pick_version(heads[0])
+    window.label_var.set("typed, not saved")
+    window.ask = lambda *a, **k: None                     # Cancel: stay on it
+    window.pick_version(heads[1])
+    assert window.head == heads[0] and window.label_var.get() == "typed, not saved"
+    assert window.confirm_close() is False
+    window.ask = lambda *a, **k: False                    # Discard
+    window.pick_version(heads[1])
+    assert window.head == heads[1] and not window.version_dirty()
+    assert window.confirm_close() is True

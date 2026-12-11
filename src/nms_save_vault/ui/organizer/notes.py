@@ -29,7 +29,7 @@ from ..tooltip import tip
 from ..fmt import local_time, play_time
 from ..redact import RedactingTreeview, needs_latin1, rtext, rtitle, set_label, shown
 from ..themeaware import ThemeRegistry
-from ..worker import UiWorker
+from ..worker import UiWorker, release_tk_variables
 from .words import line_name, slot_words, version_numbers
 
 WHERE_KEPT = ("In the vault itself (organizer/notes.json), so notes travel with the vault "
@@ -107,6 +107,8 @@ class NotesWindow(tk.Toplevel):
         self.on_saved = on_saved
         self.pid = pid
         self.head: str | None = None
+        self._version_shown: tuple[str, str, bool] | None = None   # as shown or last saved
+        self._version_sent: tuple[str, str, bool] | None = None
         self.base_rev: int | None = None
         self.loaded_text = ""
         self._sent: str | None = None      # the text of the save in flight
@@ -379,7 +381,22 @@ class NotesWindow(tk.Toplevel):
         self.worker.submit(self.notes.set_save_note, self.pid, text, base_rev=base_rev,
                            on_done=self._note_saved, on_error=self._note_failed)
 
+    def _gone(self) -> bool:
+        """The window was closed while a job of it ran (REVIEW_NMSVAULT VAULT-11)."""
+        try:
+            return not self.winfo_exists()
+        except tk.TclError:
+            return True
+
+    def destroy(self) -> None:
+        release_tk_variables(self)
+        super().destroy()
+
     def _note_saved(self, note) -> None:
+        if self._gone():                  # saved all the same: the Organizer is told
+            if self.on_saved is not None:
+                self.on_saved()
+            return
         self.save_button.state(["!disabled"])
         self.conflict.pack_forget()
         self.loaded_text, self.base_rev = note.text, note.rev
@@ -390,6 +407,8 @@ class NotesWindow(tk.Toplevel):
             self.on_saved()
 
     def _note_failed(self, error: BaseException) -> None:
+        if self._gone():
+            return
         self.save_button.state(["!disabled"])
         if isinstance(error, NoteConflict):
             current = error.current
@@ -420,7 +439,51 @@ class NotesWindow(tk.Toplevel):
         if selected and selected[0] != self.head:
             self.pick_version(selected[0])
 
+    def _version_now(self) -> tuple[str, str, bool]:
+        return (self.label_var.get(), self.comment.get("1.0", "end-1c"), bool(self.lock_var.get()))
+
+    def version_dirty(self) -> bool:
+        """The shown version's label, comment or pin was changed and not saved (VAULT-15)."""
+        return (self.head is not None and self._version_shown is not None
+                and self._version_now() != self._version_shown)
+
+    def _settle_version(self) -> bool:
+        """Before the version shown goes (another picked, the window closed): unsaved edits of
+        it are saved, discarded or kept (Cancel: False)."""
+        if not self.version_dirty():
+            return True
+        answer = self.ask("Notes", "This version's label, comment or pin has unsaved changes."
+                          "\n\nSave them? (Yes = Save, No = Discard, Cancel = keep editing)",
+                          parent=self)
+        if answer is None:
+            return False
+        if answer:
+            row = self._rows.get(self.head)
+            label, comment, locked = self._version_now()
+            if row is None or len(comment) > COMMENT_MAX:
+                set_label(self.version_status, "Not saved: the comment is too long."
+                          if row is not None else "Not saved: the version is gone.")
+                return False
+            try:
+                with waiting.wait_cursor(self):     # written under the vault's lock
+                    self.notes.set_version_note(row.head, pair=row.pair, pid=row.pid,
+                                                label=label, comment=comment, locked=locked)
+            except Exception as exc:  # noqa: BLE001 - a write failure keeps it open
+                set_label(self.version_status, f"Not saved: {exc}")
+                return False
+            if self.on_saved is not None:
+                self.on_saved()
+        self._version_shown = self._version_now()
+        return True
+
     def pick_version(self, head: str | None) -> None:
+        if self.version_dirty():
+            if head == self.head:             # a refresh: what is typed stays
+                return
+            if not self._settle_version():    # Cancel: the version shown stays picked
+                if self.head is not None and self.versions.exists(self.head):
+                    self.versions.selection_set(self.head)
+                return
         self.head = head
         row = self._rows.get(head) if head is not None else None
         self.label_var.set(row.label if row else "")
@@ -435,6 +498,7 @@ class NotesWindow(tk.Toplevel):
             self.versions.selection_set(head)
             self.versions.see(head)
         self._show_version_heading()
+        self._version_shown = self._version_now()
 
     def _show_snapshot(self) -> None:
         """The note as it was when the shown version was captured, diffed against its
@@ -504,24 +568,35 @@ class NotesWindow(tk.Toplevel):
             return
         self.version_save.state(["disabled"])
         set_label(self.version_status, "Saving...")
+        self._version_sent = self._version_now()
         self.worker.submit(self.notes.set_version_note, row.head, pair=row.pair, pid=row.pid,
                            label=self.label_var.get(), comment=comment,
                            locked=self.lock_var.get(),
                            on_done=self._version_saved, on_error=self._version_failed)
 
     def _version_saved(self, _note) -> None:
+        if self._gone():
+            if self.on_saved is not None:
+                self.on_saved()
+            return
         self.version_save.state(["!disabled"])
         set_label(self.version_status, "Saved.")
+        if self._version_sent is not None:
+            self._version_shown, self._version_sent = self._version_sent, None
         if self.on_saved is not None:
             self.on_saved()
 
     def _version_failed(self, error: BaseException) -> None:
+        if self._gone():
+            return
         self.version_save.state(["!disabled"])
         set_label(self.version_status, f"Not saved: {error}")
 
     def confirm_close(self) -> bool:
         """True when the window may go: nothing unsaved, or the owner chose Save (and it
         was saved) or Discard. Cancel, and a save that failed, keep it open."""
+        if not self._settle_version():
+            return False
         if not self.dirty():
             return True
         answer = self.ask("Notes", "The note has unsaved changes.\n\nSave them? (Yes = Save, "
