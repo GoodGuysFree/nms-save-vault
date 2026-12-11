@@ -33,6 +33,9 @@ EVENT_RING = 2000
 BUSY_BACKOFF_S = (0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 4.0)   # waiting out another instance's lock
 DEEP_LRU = 5                      # deep detail of the last few opened cards, in memory only
 WRITER_JOIN_S = 30                # how long close() waits for the writer thread
+# Writer ops that only warm, tidy or answer the window: skipped once close() began, so closing
+# never waits for them (REVIEW_CORE CORE-20). Results, failures and a clear are still written.
+OPTIONAL_OPS = frozenset({"touch", "gc", "warm", "milestone", "changes"})
 MAX_STRIKES = 3                   # transient failures before a version stops being retried
 
 log = logging.getLogger(__name__)
@@ -393,6 +396,8 @@ class IndexService:
             op = self._writes.get()
             if self._abandon or op is None:       # abandoned: no further writes
                 return
+            if self._closed and op[0] in OPTIONAL_OPS:
+                continue
             self._apply_safely(op)
             unfinished = unfinished or op[0] == "result"
             # Any later op (a "touch" queued behind the last result) may be the one that finds
@@ -485,6 +490,8 @@ class IndexService:
                     self._views = {v: view for v, view in self._views.items() if v in self._known}
         elif kind == "warm":
             for vid in list(self._known):
+                if self._closed:
+                    return
                 self._remember_view(vid, forget_milestones=False)
             self._event("warmed")
         elif kind == "milestone":

@@ -22,10 +22,10 @@ empty map would silently fail *open* and print the very ids the user asked to hi
 from __future__ import annotations
 
 import configparser
-import os
 import re
 from pathlib import Path
 
+from . import safety
 from .state import install_dir
 
 SECTION = "accounts"
@@ -147,9 +147,9 @@ def save(amap: AliasMap, path: str | Path | None = None) -> Path:
     p = Path(path) if path else default_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"{account} = {alias}" for account, alias in sorted(amap.entries.items())]
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(_HEADER + f"[{SECTION}]\n" + "\n".join(lines) + "\n", "utf-8")
-    os.replace(tmp, p)
+    text = _HEADER + f"[{SECTION}]\n" + "\n".join(lines) + "\n"
+    # fsynced, under a temp name of its own (REVIEW_CORE CORE-24)
+    safety.atomic_write_bytes(p, text.encode("utf-8"), temp_prefix=f".{p.stem}.tmp_")
     return p
 
 

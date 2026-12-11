@@ -59,6 +59,8 @@ def steam_to_xbox(plain: bytes, data: bytes, ts: int) -> bytes:
     fmt = _steam_format(plain)
     total = chunk_total(data)
     info = meta.parse(plain, 0)
+    if info.base_version < 0:                           # REVIEW_CORE CORE-22: a corrupt field
+        raise ConvertUnsupported("base_version", "the Steam meta's game version is not valid")
     _refuse_too_new("xbox", info.base_version)          # its game there may not load it
     if info.size_decompressed != total:
         raise ConvertUnsupported("size_mismatch", "the Steam meta's size does not match its data")

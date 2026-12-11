@@ -136,3 +136,39 @@ def test_a_panic_restore_with_no_id_restores_the_account_data_of_the_one_it_chos
 
 def test_the_test_helpers_are_obfuscated_saves():
     assert isinstance(obfuscated({"Name": "x"}), dict)
+
+
+# --- CORE-22 -----------------------------------------------------------------------------------
+
+
+def test_a_negative_game_version_is_refused_by_the_convert_not_crashed_on():
+    import struct as _struct
+
+    from nms_save_vault.core import formats
+    from nms_save_vault.core.liveops import convert
+
+    from .test_liveops_convert import TS, _data, _steam_plain
+    data = _data()
+    plain = _steam_plain(data)
+    _struct.pack_into("<i", plain, formats.OFF_BASE_VERSION, -5)
+    with pytest.raises(convert.ConvertUnsupported) as err:
+        convert.steam_to_xbox(bytes(plain), data, TS)
+    assert err.value.reason == "base_version"
+
+
+def test_game_too_old_names_gog_for_gog_s_folder():
+    from nms_save_vault.core import formats
+    rt = types.SimpleNamespace(target=types.SimpleNamespace(
+        platform="steam", account_key=formats.GOG_ACCOUNT_DIR))
+    assert "GOG" in execute._cross_text("GAME_TOO_OLD", rt)
+    rt.target.account_key = "st_76561190000000001"
+    assert "Steam" in execute._cross_text("GAME_TOO_OLD", rt)
+
+
+def test_steam_on_macos_is_looked_for_in_application_support(tmp_path):
+    from nms_save_vault.core.liveops import steamcloud
+    host = platform.Host(platform.MACOS, tmp_path, {})
+    assert tmp_path / "Library" / "Application Support" / "Steam" in \
+        steamcloud.steam_install_roots(host)
+    assert not [r for r in steamcloud.steam_install_roots(platform.Host(platform.LINUX, tmp_path,
+                                                                        {})) if "Library" in r.parts]

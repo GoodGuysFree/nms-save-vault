@@ -371,8 +371,8 @@ def _cross_text(code: str, rt: ResolvedTarget) -> str:
 
     if code != "GAME_TOO_OLD":
         return warning_text(code)
-    platform = rt.target.platform
-    return warning(code, game=gameversion.GAME_NAMES.get(platform, platform)).text
+    guard = gameversion.guard_for(rt.target.platform, rt.target.account_key)   # GOG's folder: GOG
+    return warning(code, game=gameversion.GAME_NAMES.get(guard, guard)).text
 
 
 def _preserve(ctx: OpContext, wt: OpTarget, op_id: str, kind: str,

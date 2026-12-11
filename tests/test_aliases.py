@@ -90,6 +90,18 @@ def test_ini_roundtrip_preserves_account_case(tmp_path, amap):
     assert XBOX_ID in p.read_text("utf-8")
 
 
+def test_the_alias_file_is_written_fsynced_through_the_safe_writer(tmp_path, amap, monkeypatch):
+    """REVIEW_CORE CORE-24: no fixed .tmp name, no write that a power cut could lose."""
+    from nms_save_vault.core import safety
+    calls = []
+    real = safety.atomic_write_bytes
+    monkeypatch.setattr(safety, "atomic_write_bytes",
+                        lambda path, data, **kw: calls.append(path) or real(path, data, **kw))
+    p = aliases.save(amap, tmp_path / "accounts.ini")
+    assert calls == [p] and aliases.load(p).entries == amap.entries
+    assert [f.name for f in tmp_path.iterdir()] == ["accounts.ini"]
+
+
 def test_missing_file_loads_as_empty(tmp_path):
     assert aliases.load(tmp_path / "nope.ini").entries == {}
 

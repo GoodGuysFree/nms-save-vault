@@ -95,8 +95,10 @@ def read_manifest(steam_root: Path, account32: int) -> dict[str, ManifestEntry]:
 
 def steam_install_roots(host: platform.Host) -> list[Path]:
     """Steam installs to look in: the ones ``platform.steam_roots`` finds, plus the Windows
-    default places."""
+    default places, and on macOS Steam's own folder (REVIEW_CORE CORE-22)."""
     roots = list(platform.steam_roots(host)) + locations.windows_steam_install_roots(host)
+    if host.system == platform.MACOS:
+        roots.append(host.home / "Library" / "Application Support" / "Steam")
     seen, out = set(), []
     for r in roots:
         if r not in seen:

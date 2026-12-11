@@ -299,6 +299,37 @@ def test_a_writer_that_outlives_close_stops_writing_and_closes_the_cache(make, m
     assert not writer.is_alive() and not svc.cache._connections and svc.view(a) is None
 
 
+def test_closing_skips_the_writer_s_optional_work(make, monkeypatch):
+    """REVIEW_CORE CORE-20: warm-up, gc and other optional ops queued when close() begins
+    are skipped, so closing never waits for them."""
+    gate = threading.Event()
+    applied = []
+    orig = IndexService._apply
+
+    def gated(self, op):
+        if op[0] == "touch" and not gate.is_set():
+            gate.wait(20)
+        applied.append(op[0])
+        return orig(self, op)
+
+    monkeypatch.setattr(IndexService, "_apply", gated)
+    loc = SpyLocator()
+    a = loc.add(save_bytes(1))
+    svc = make(loc)
+    svc.request([a], Priority.LIVE)                          # "touch" blocks the writer
+    time.sleep(0.3)
+    applied.clear()                                          # the start-up gc/warm ran already
+    for op in (("warm",), ("gc",), ("warm",)):
+        svc._writes.put(op)
+    closer = threading.Thread(target=svc.close)
+    closer.start()
+    wait_for(lambda: svc._closed)
+    gate.set()
+    closer.join(10)
+    assert not closer.is_alive()
+    assert "warm" not in applied and "gc" not in applied
+
+
 def test_closing_does_not_wait_for_an_inline_job(make):
     gate = threading.Event()
 

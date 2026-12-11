@@ -529,7 +529,8 @@ def _cross_platform_warnings(src: LoadedSource, account: LiveRef) -> list[Warnin
     the ordinary OTHER_ACCOUNT, XBOX_QUOTA and CROSS_SAVE_ON warnings of the plan."""
     if not transfer.validated(src.platform, account.platform):
         return [warning("CROSS_PLATFORM_GATED")]
-    game = gameversion.GAME_NAMES.get(account.platform, account.platform)
+    guard = gameversion.guard_for(account.platform, account.account_key)   # GOG's folder: GOG
+    game = gameversion.GAME_NAMES.get(guard, guard)
     return [warning(code, game=game) if code == "GAME_TOO_OLD" else warning(code)
             for code in transfer.source_problems(src)]
 
@@ -759,7 +760,8 @@ def _plan(ctx: OpContext, kind: str, parts, warnings: list[Warning], outcome: st
                                            stamped=kind != "panic_restore")
             except convert.ConvertUnsupported as exc:
                 code = transfer.code_of(exc)
-                game = gameversion.GAME_NAMES.get(rt.target.platform, rt.target.platform)
+                guard = gameversion.guard_for(rt.target.platform, rt.target.account_key)
+                game = gameversion.GAME_NAMES.get(guard, guard)
                 return _refusal(ctx, parts[0][0], kind, warning(code, game=game) if
                                 code == "GAME_TOO_OLD" else warning(code), parts[0][4])
             except ValueError:
