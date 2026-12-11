@@ -87,6 +87,41 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.7.3 - 2026-12-11
+
+- One NMS Save Vault window at a time.
+  Starting the app while it is open says so and points at the open window, so two windows
+  can no longer write the same settings or get in each other's way.
+- Install update waits for you.
+  It is refused while an operation is running, and a note you have not saved is asked about
+  before the app closes for the update. What's new shows each version's heading in bold.
+- Your typed version labels and comments are kept.
+  The Notes window asks to save, discard or keep editing a version's label, comment or pin
+  before you pick another version or close it, as it already did for the save's note.
+- Clearer when the game is running.
+  If the game is running, the app says to close it, instead of offering to go on and then
+  refusing. If it cannot tell, it asks. The command line's --force now works together with
+  --yes.
+- Linux and Mac: the mouse wheel and right button work.
+  The wheel scrolls the live saves on Linux, and the right button (or Control-click) opens
+  the menus on a Mac.
+- The kits carry the license and say where backups are.
+  Your backups are in your vault, a folder of its own, not in the program's folder: moving
+  or copying the program does not take them along. The command-line tool in the kits prints
+  its error messages properly.
+- Fixes from an independent review of the core.
+  All first released as core 0.7.2.1. On a Mac, a wide-column terminal setting could make the app think the game was closed while
+  it ran. An Xbox write into two slots that the Xbox app had already uploaded, then undone,
+  was reported as failed although it was put back; and a deleted Xbox save it was undone into
+  stays deleted. Settings of every copy of NMS Save Vault follow a vault moved from its
+  default folder. GOG saves get GOG's owner code. A panic restore with no backup named puts
+  back the account data of the one it chose. Importing a vault and thinning never run at the
+  same time. A restore of a slot with one save gives its copy a new file date (Steam Cloud
+  wants new dates), and a save whose save time another tool zeroed is stamped like any
+  other. An upgrade of an old vault cut off at one exact moment no longer leaves it marked
+  damaged. Closing no longer waits for the search index to warm up. A refusal says GOG, not
+  Steam, for GOG's folder.
+
 ## 0.7.2 - 2026-12-10
 
 - See what's new before you update.
