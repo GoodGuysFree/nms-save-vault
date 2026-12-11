@@ -250,3 +250,26 @@ def test_the_preview_after_a_round_trip_counts_only_what_is_new(two):
     operations.import_vault(src, dst.root, copy_into_vault=True)
     preview = operations.preview_vault_import(src, dst.root)
     assert preview["new"] == []
+
+
+def test_an_import_and_a_thinning_never_run_together(two):
+    """REVIEW_CORE CORE-05: the merge holds the upgrade lock, which thinning also takes."""
+    from nms_save_vault.core.store import merge, thinning
+    from nms_save_vault.core.store.errors import StoreBusy, ThinError
+    from nms_save_vault.core.store.upgrade import upgrade_lock_path
+    src, dst, ids, own = two
+    target, source = classic.store_of(dst), classic.open_source(src.root)
+    with safety.exclusive_lock(upgrade_lock_path(dst.root), timeout=0):   # a thinning runs
+        with pytest.raises(StoreBusy):
+            merge.merge_store(target, source)
+    assert sorted(e.id for e in target.entries()) == [own]                 # nothing came in
+    refused = []
+
+    def thin_meanwhile(_progress):
+        with pytest.raises(ThinError) as exc:
+            with thinning._held(dst.root):
+                pass
+        refused.append(exc.value)
+
+    report = merge.merge_store(target, source, progress=thin_meanwhile)
+    assert sorted(report.added) == sorted(ids) and len(refused) == len(ids)

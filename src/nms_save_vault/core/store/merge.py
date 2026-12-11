@@ -11,8 +11,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .errors import StoreError, StoreNotUpgraded
+from .. import safety
+from .errors import StoreBusy, StoreError, StoreNotUpgraded
 from .manifest import StoreEntry
+from .upgrade import upgrade_lock_path
 from .versionstore import VersionStore, vault_lock, vault_mode
 
 log = logging.getLogger(__name__)
@@ -47,8 +49,23 @@ def merge_store(target: VersionStore, source: VersionStore, *,
                 progress: Callable[[MergeProgress], None] | None = None,
                 cancel: threading.Event | None = None) -> MergeReport:
     """Copy every entry of ``source`` this vault does not have. One entry that cannot be
-    copied (a damaged object or manifest in the source) is reported and the merge goes on."""
+    copied (a damaged object or manifest in the source) is reported and the merge goes on.
+    Holds the upgrade lock throughout, so no thinning, freeing or upgrade runs meanwhile
+    (REVIEW_CORE CORE-05)."""
     target._require_writable()
+    try:
+        held = safety.exclusive_lock(upgrade_lock_path(target.vault_root), timeout=0)
+        held.__enter__()
+    except (safety.LockTimeout, RuntimeError) as exc:
+        raise StoreBusy("A thinning or an upgrade of this vault is running; import when it "
+                        "is done.") from exc
+    try:
+        return _merge_entries(target, source, progress, cancel)
+    finally:
+        held.__exit__(None, None, None)
+
+
+def _merge_entries(target: VersionStore, source: VersionStore, progress, cancel) -> MergeReport:
     entries = source.entries()
     added: list[str] = []
     renamed: list[tuple[str, str]] = []
