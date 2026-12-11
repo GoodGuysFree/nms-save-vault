@@ -28,7 +28,8 @@ On Windows the app can update itself. It asks first whether it may check GitHub 
   versions and what is inside: story progress, bases, ships, companions, play time.
 * **Puts any version back** into any slot, swaps two slots, and moves saves between Steam,
   GOG and Xbox.
-* **Undoes** any change it made.
+* **Undoes** any change it made to your saves. (Thinning the vault and removing old vault
+  folders delete for good, and say so before they do.)
 * **Finds things:** search the whole vault for a base, a ship or a galaxy, see a save's
   history and what changed, compare two versions, and keep notes.
 * **Hides your account ids** behind names you choose, for screenshots and streams.
@@ -36,7 +37,8 @@ On Windows the app can update itself. It asks first whether it may check GitHub 
 ## Is it safe?
 
 * **The save being replaced always goes to the vault first.**
-* Every change is checked when it is done, and put back exactly if it is wrong.
+* Every change is checked when it is done, and put back if it is wrong (on Xbox, the
+  game's second copy of a save is the one exception: see the [known issues](docs/known-issues.md)).
 * A change cut off by a crash or a power cut is finished or put back the next time the app
   starts, and the app tells you which. This is tested automatically before every release.
 * It will not change anything while the game is running, and it never deletes a save in your game folders.

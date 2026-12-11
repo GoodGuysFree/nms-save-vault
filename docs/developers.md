@@ -60,8 +60,8 @@ reproducible wheel (`packaging/build_core.py`, RELEASING.md 3c).
 * It imports nothing but itself and the standard library (`tests/test_core_boundary.py`).
 * Other apps use only `nms_save_vault.core.api`. Its names are pinned by
   `tests/test_core_api.py` and versioned by `api.API_VERSION`.
-* It reads, and writes one way: an edit of a live Steam save and its undo, through
-  `api.open_live()`. That write is made like every Vault write: the old save is kept, the
+* It reads, and writes one way: an edit of a live save (Steam, GOG or Xbox) and its undo,
+  through `api.open_live()`. That write is made like every Vault write: the old save is kept, the
   change is journaled, checked and rolled back on failure, under one lock, and folders
   switched off in the Vault's settings are never written.
 * An app names itself once with `api.set_app(...)`, and every vault record after that carries

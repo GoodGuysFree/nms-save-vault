@@ -92,14 +92,25 @@ def download(url: str, dest: Path) -> Path:
     return dest
 
 
+#: The SHA-256 of every runtime this build downloads, pinned here (checked against the
+#: release's SHA256SUMS when they were added), so a download from the same place as a
+#: checksum list can never vouch for itself. Moving PYTHON_VERSION or PBS_RELEASE means
+#: adding the new assets' hashes here (RELEASING.md).
+PINNED_SHA256 = {
+    "cpython-3.12.12+20251217-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz":
+        "9f5474351378aeca746ee8a2ff3b187edec71d791ef92827eca14ab5b0e15441",
+    "cpython-3.12.12+20251217-aarch64-apple-darwin-install_only_stripped.tar.gz":
+        "341f9fa5d92a019475ac88a90b5a06746245848d3852ed8609751cd2bb8d2b3b",
+}
+
+
 def expected_sha256(asset: str) -> str:
-    """The published checksum for one release asset, from the release's SHA256SUMS."""
-    sums = download(f"{PBS_BASE}/SHA256SUMS", CACHE / f"SHA256SUMS-{PBS_RELEASE}")
-    for line in sums.read_text("utf-8").splitlines():
-        digest, _, name = line.partition("  ")
-        if name.strip() == asset:
-            return digest.strip()
-    raise SystemExit(f"{asset} is not listed in SHA256SUMS for release {PBS_RELEASE}")
+    """The pinned checksum of one runtime asset."""
+    try:
+        return PINNED_SHA256[asset]
+    except KeyError:
+        raise SystemExit(f"{asset} has no pinned SHA-256: add it to PINNED_SHA256 in "
+                         "build_posix_kit.py (from the release's SHA256SUMS).") from None
 
 
 def sha256_file(path: Path) -> str:
@@ -295,7 +306,8 @@ Run this and send us what it prints:
 
     ./_runtime/python/bin/python3 -c "import tkinter; print(tkinter.TkVersion); tkinter.Tk()"
 
-This kit is UNTESTED on {target.key}. Please report anything that goes wrong at
+This kit is lightly tested at most on {target.key} (see the top). Please report anything
+that goes wrong at
 https://github.com/GoodGuysFree/nms-save-vault/issues -- including the output above.
 
 Licence: GPL-3.0-or-later; its full text is in LICENSE.txt. Bundled Python is the PSF licence.

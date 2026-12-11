@@ -11,8 +11,8 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-xdist>=3.5", "lz4==4.4.5"]
-# the LZ4 C library the kits ship (lz4_block uses it when it is there; the pure-Python code
-# is the fallback)
+# the LZ4 C library, for the tests (lz4_block uses it when it is there; the kits do not ship
+# it and use the pure-Python code)
 fast = ["lz4==4.4.5"]
 
 [project.scripts]

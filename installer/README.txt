@@ -4,8 +4,8 @@ NMS Save Vault
 What this is
 ------------
 A safe backup, catalog and slot manager for No Man's Sky save files (PC), so you
-can keep far more than the game's 15 save slots. It reads and writes Steam and
-Xbox / Game Pass saves, and moves saves between them (Organizer tab).
+can keep far more than the game's 15 save slots. It reads and writes Steam, GOG
+and Xbox / Game Pass saves, and moves saves between them (Organizer tab).
 
 Run it
 ------

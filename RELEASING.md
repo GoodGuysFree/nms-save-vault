@@ -74,7 +74,9 @@ released.
 `make_installer_zip.ps1` always builds `dist\NMSSaveVault\` afresh first, so the zip holds
 the code the kill tests passed with (a `-TestKit` zip reuses one that is there). Neither needs a build environment: the
 Python runtime is downloaded from python.org and cached under `build\runtime-cache\`, and the
-build fails if any part of it is not validly signed by the Python Software Foundation.
+build fails if a download does not match its SHA-256 pinned in `$Pinned` in the script, or any
+part of it is not validly signed by the Python Software Foundation. A new Python version needs
+its two files' hashes added there.
 
 ## 3b. Build the Linux and macOS kits
 
@@ -87,7 +89,8 @@ builds kits only for testing by hand.
 
 Runs anywhere, Windows included: the bundled interpreter is repacked archive-to-archive, so
 POSIX permissions and symlinks survive a build on a machine that has neither. The runtime is
-downloaded from python-build-standalone, checked against the release's published `SHA256SUMS`,
+downloaded from python-build-standalone and checked against its SHA-256 pinned in
+`PINNED_SHA256` (a new runtime needs its hashes added there, from the release's `SHA256SUMS`),
 and the build fails if it does not contain a usable Tcl/Tk **8.6** — the same Tk the Windows
 kit ships, so a tester's GUI report is about the port and not about a Tk major version the app
 has never run on.

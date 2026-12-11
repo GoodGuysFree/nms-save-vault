@@ -59,14 +59,30 @@ function Assert-PsfSigned {
     }
 }
 
+# The SHA-256 of every file this build downloads, pinned here: a download (or a cached copy)
+# that differs is refused, whatever its signatures say. A new Python version needs its
+# files' hashes added here (RELEASING.md).
+$Pinned = @{
+    "python-3.12.10-embed-amd64.zip" = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
+    "tcltk-3.12.10.msi"              = "55c96ffad69b1c834aa52e11b9ce41637a178ba6ad6607e83956044834276e2a"
+}
+
 function Get-Cached {
     param([string] $Url, [string] $FileName)
+    if (-not $Pinned.ContainsKey($FileName)) {
+        throw "No pinned SHA-256 for $FileName. Add its hash to `$Pinned in build_portable.ps1."
+    }
     $path = Join-Path $cache $FileName
     if (Test-Path $path) {
         Write-Host "    cached: $FileName"
     } else {
         Write-Host "    downloading: $Url"
         Invoke-WebRequest -Uri $Url -OutFile $path -UseBasicParsing
+    }
+    $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLowerInvariant()
+    if ($actual -ne $Pinned[$FileName]) {
+        Remove-Item -Force $path
+        throw "$FileName does not match its pinned SHA-256 (got $actual). The copy was removed."
     }
     return $path
 }
