@@ -116,3 +116,21 @@ def test_a_slot_needs_its_account_when_there_are_two(world, capsys):
     with pytest.raises(SystemExit) as stop:
         cli.main(["keep", "steam:1"])
     assert "steam:<account>:1" in str(stop.value)
+
+
+def test_force_goes_on_when_the_game_cannot_be_checked_even_with_yes(world, capsys, monkeypatch):
+    """REVIEW_NMSVAULT VAULT-03: --force once counted only after --yes had refused."""
+    from nms_save_vault import cli_live
+    monkeypatch.setattr(safety, "is_game_running", lambda: None)
+    real_init = Organizer.__init__
+    monkeypatch.setattr(Organizer, "__init__", lambda self, *a, **k: real_init(
+        self, *a, **{**k, "game_running": lambda: None}))
+    real_context = cli_live.context_for                   # its probe default is bound early
+    monkeypatch.setattr(cli_live, "context_for", lambda *a, **k: real_context(
+        *a, **{**k, "game_probe": lambda: None}))
+    before = tree_hash(world.live)
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["swap", f"{ONE}:1", f"{ONE}:2", "--yes"])
+    assert "GAME_STATE_UNKNOWN" in str(stop.value) and tree_hash(world.live) == before
+    code, out = run(capsys, "swap", f"{ONE}:1", f"{ONE}:2", "--yes", "--force")
+    assert code == 0 and "Swapped" in out

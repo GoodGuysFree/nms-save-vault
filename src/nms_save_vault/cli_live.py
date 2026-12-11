@@ -337,6 +337,8 @@ def _run(ctx, plan: PlacePlan, args) -> int:
     if plan.blocked:
         return 2
     confirmed = set(args.confirm)
+    if args.force:                  # before the check below, so --yes --force goes on
+        confirmed.add("GAME_STATE_UNKNOWN")
     if not args.yes:
         if not _confirm("Go on?"):
             print("cancelled")
@@ -347,8 +349,6 @@ def _run(ctx, plan: PlacePlan, args) -> int:
         codes = "; ".join(f"--confirm {c}" + (f" (for: {said[c]})" if c in said else "")
                           for c in sorted(plan.confirmations - confirmed))
         _die(f"error: this needs your confirmation: add {codes}")
-    if args.force:
-        confirmed.add("GAME_STATE_UNKNOWN")
     try:
         outcome = execute(ctx, plan, confirmed)
     except ConfirmationRequired as exc:
