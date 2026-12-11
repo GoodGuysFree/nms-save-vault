@@ -1310,9 +1310,11 @@ def _ignoring_sync(plan: XboxPairPlan, raw: bytes) -> bytes:
     own = {b.identifier for b in plan.blobs}
     out = []
     for ident, rec in records:
-        if ident in own:
+        at = len(rec) - RECORD_TAIL_LENGTH + 1
+        # A deleted save stays deleted: its folder goes with the rollback (REVIEW_CORE CORE-13).
+        if ident in own and struct.unpack_from("<i", rec, at)[0] != SYNC_STATE_DELETED:
             buf = bytearray(rec)
-            struct.pack_into("<i", buf, len(rec) - RECORD_TAIL_LENGTH + 1, BLOB_SYNC_MODIFIED)
+            struct.pack_into("<i", buf, at, BLOB_SYNC_MODIFIED)
             rec = bytes(buf)
         out.append((ident, rec))
     off = 4 + 2 * struct.unpack_from("<i", header, 0)[0]
@@ -1328,9 +1330,11 @@ def _flag_for_upload(plan: XboxPairPlan, pre_raw: bytes) -> bytes:
     own = {i for i, rec in plan.pre_records_raw.items() if rec is not None}
     out = []
     for ident, rec in records:
-        if ident in own:
+        at = len(rec) - RECORD_TAIL_LENGTH + 1
+        # A deleted save stays deleted: its folder goes with the rollback (REVIEW_CORE CORE-13).
+        if ident in own and struct.unpack_from("<i", rec, at)[0] != SYNC_STATE_DELETED:
             buf = bytearray(rec)
-            struct.pack_into("<i", buf, len(rec) - RECORD_TAIL_LENGTH + 1, BLOB_SYNC_MODIFIED)
+            struct.pack_into("<i", buf, at, BLOB_SYNC_MODIFIED)
             rec = bytes(buf)
         out.append((ident, rec))
     off = 4 + 2 * struct.unpack_from("<i", header, 0)[0]

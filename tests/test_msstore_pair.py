@@ -325,3 +325,20 @@ def test_the_sync_flag_moving_to_synced_leaves_the_written_state_post(tmp_path, 
     _set_state(acct, "Slot1Auto", msstore.BLOB_SYNC_SYNCED)
     _set_state(acct, "Slot1Manual", msstore.BLOB_SYNC_SYNCED)
     assert msstore.pair_index_state(plan) == "post"
+
+
+def test_a_rollback_after_an_upload_keeps_a_deleted_save_deleted(tmp_path, make_wgs_account):
+    """REVIEW_CORE CORE-13: a write into a slot with a deleted save, uploaded, then rolled
+    back: the deleted record stays Deleted (its folder is gone again), the others Modified."""
+    acct = account(tmp_path, make_wgs_account)
+    msstore.delete_save(acct, "Slot2Auto", T0 + 100)
+    writes = pair(2)
+    plan = msstore.prepare_pair(acct, writes)
+    msstore.apply_pair(plan, payload(writes))
+    _set_state(acct, "Slot2Auto", msstore.BLOB_SYNC_SYNCED)             # the Xbox app uploaded
+    msstore.rollback_pair(plan)
+    now = by_id(acct)
+    assert now["Slot2Auto"].sync_state == msstore.SYNC_STATE_DELETED
+    assert "Slot2Manual" not in now
+    assert now["Slot1Auto"].sync_state == msstore.BLOB_SYNC_SYNCED       # not ours: untouched
+    assert not now["Slot2Auto"].directory.is_dir()
