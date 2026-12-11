@@ -90,7 +90,7 @@ def _kind(record: dict) -> object:
 
 
 #: The owner block's platform code (``PTK``) of each platform's players.
-PLATFORM_CODES = {"steam": "ST", "xbox": "XB"}
+PLATFORM_CODES = {"steam": "ST", "gog": "GX", "xbox": "XB"}
 
 
 def save_owner(psds: Iterable[object], prefer: str | None = None) -> dict | None:

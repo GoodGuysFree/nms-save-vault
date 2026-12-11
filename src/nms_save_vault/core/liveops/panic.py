@@ -167,6 +167,8 @@ def panic_restore(ctx: OpContext, account: LiveRef, snapshot_id: str | None = No
     plan = plan_panic_restore(ctx, account, snapshot_id, restore_accountdata=restore_accountdata)
     if plan.blocked:
         return plan, None
+    # the snapshot the plan chose: with no id given, the newest (REVIEW_CORE CORE-06)
+    snapshot_id = plan.restores or snapshot_id
     follow = follow_account_data(ctx, account, snapshot_id) if restore_accountdata else None
     with account_ops.following(follow):
         try:

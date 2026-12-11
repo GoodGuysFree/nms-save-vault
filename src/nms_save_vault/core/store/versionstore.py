@@ -60,6 +60,10 @@ from .objects import ObjectStore, sha256
 log = logging.getLogger(__name__)
 
 
+#: How many times a capture is taken when thinning keeps removing copies it shared.
+THINNED_TRIES = 5
+
+
 class _Thinned(ObjectMissing):
     """At the commit, an object the new entry names is gone: a thinning removed it after the
     capture found it already kept (nothing was committed; the capture is taken again)."""
@@ -658,12 +662,14 @@ class VersionStore:
     def _add(self, folder: Path, **kw) -> StoreEntry:
         """Capture and commit; once more when a thinning (another window or app) removed an
         object this capture had found already kept, between finding it and the commit (it
-        failed as "damaged, Run Check vault"; nothing had been committed)."""
-        try:
-            return self._add_once(folder, **kw)
-        except _Thinned:
-            log.info("a thinning removed a kept copy this capture shared; taking it again")
-            return self._add_once(folder, **kw)
+        failed as "damaged, Run Check vault"; nothing had been committed). A thinning of many
+        entries can remove another between tries (REVIEW_CORE CORE-05): a few tries."""
+        for _attempt in range(THINNED_TRIES - 1):
+            try:
+                return self._add_once(folder, **kw)
+            except _Thinned:
+                log.info("a thinning removed a kept copy this capture shared; taking it again")
+        return self._add_once(folder, **kw)
 
     def _add_once(self, folder: Path, *, platform: Platform, account_key: str | None, live: bool,
                   kind: EntryKind, label: str, source: Mapping[str, Any], scope: CaptureScope,

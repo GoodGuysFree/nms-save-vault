@@ -37,9 +37,11 @@ NMS_PROCESS_NAME = "NMS.exe"
 #: on); any executable inside the bundle (:data:`NMS_MAC_BUNDLE`) counts too, whatever its
 #: name (Savecraft 353). A Mac player's report confirms or corrects them.
 NMS_MAC_PROCESS_NAMES = ("No Man's Sky", "NMS")
-NMS_MAC_BUNDLE = "/No Man's Sky.app/Contents/MacOS/"
+NMS_MAC_BUNDLE = "No Man's Sky.app/Contents/MacOS/"
 #: The ``ps`` that lists every process's executable on macOS (its full path, or its name).
-PS_COMMAND = ("/bin/ps", "-axo", "comm=")
+#: ``-ww``: never cut to the terminal's width (a ``COLUMNS`` the app inherits would cut a long
+#: path before the game's name: a wrong "not running", REVIEW_CORE CORE-01).
+PS_COMMAND = ("/bin/ps", "-axww", "-o", "comm=")
 
 
 def is_game_running() -> bool | None:
@@ -51,7 +53,9 @@ def is_game_running() -> bool | None:
         names = _process_names()
     except OSError:
         return None
-    wanted = {n.lower() for n in (NMS_PROCESS_NAME, *NMS_MAC_PROCESS_NAMES)}
+    # the Mac names only on a Mac: a Linux tool named "nms" is not the game (CORE-07)
+    mac = NMS_MAC_PROCESS_NAMES if sys.platform == "darwin" else ()
+    wanted = {n.lower() for n in (NMS_PROCESS_NAME, *mac)}
     return any(name.lower() in wanted for name in names)
 
 

@@ -569,6 +569,9 @@ def rehomed(entry: object, target: dict, context: str = "base", *,
         raise EditRefused("that is not a base record")
     owner = privacy.save_owner(_player_states(target, context),
                                privacy.PLATFORM_CODES.get(platform or ""))
+    if owner is None:               # as owned() does (REVIEW_CORE CORE-04)
+        owner = privacy.player_owner(
+            target, privacy.NAME_PLATFORMS.get(platform, "") if platform else None)
     if owner is None:
         raise EditRefused("that save has no base of its player's to take the owner from")
     return dumps(privacy.rehome(entry, owner))

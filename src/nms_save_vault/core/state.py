@@ -165,7 +165,7 @@ def _migrate(state: "AppState") -> None:
     state.version = STATE_VERSION
 
 
-def install_dir() -> Path:
+def install_dir(host: platform.Host | None = None) -> Path:
     """The directory the app runs from -- where the config is kept.
 
     The packaged app is a portable runtime whose launcher is a renamed copy of the
@@ -176,15 +176,16 @@ def install_dir() -> Path:
     program and is portable with it. When running from source we keep the config out
     of the source tree, in a dedicated per-user folder.
     """
-    portable_root = os.environ.get("NMSVAULT_PORTABLE_ROOT")
+    env = host.env if host is not None else os.environ
+    portable_root = env.get("NMSVAULT_PORTABLE_ROOT")
     if portable_root:
         return Path(portable_root)
-    return platform.user_config_dir()
+    return platform.user_config_dir(host)
 
 
-def default_state_path() -> Path:
+def default_state_path(host: platform.Host | None = None) -> Path:
     """``state.json`` lives in the install directory (next to the executable)."""
-    return install_dir() / "state.json"
+    return install_dir(host) / "state.json"
 
 
 #: Where install.bat puts the app on Windows, under %LOCALAPPDATA%.

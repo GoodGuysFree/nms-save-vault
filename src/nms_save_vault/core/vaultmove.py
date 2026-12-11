@@ -42,7 +42,7 @@ log = logging.getLogger(__name__)
 STAGING = ".moving-"
 #: The other apps sharing the vault, by their programs' names: a move waits until they close
 #: (each keeps the vault open and would go on writing into the old folder).
-OTHER_APPS = {"nms-save-vault": ("NMSSaveVault.exe",),
+OTHER_APPS = {"nms-save-vault": ("NMSSaveVault.exe", "nmsvault-cli.exe"),
               "nms-savecraft": ("NMSSavecraft.exe", "NMSSavecraft-console.exe")}
 APP_NAMES = {"nms-save-vault": "NMS Save Vault", "nms-savecraft": "NMS Savecraft"}
 
@@ -216,10 +216,12 @@ def repoint_settings(src: Path, dest: Path, host: platform.Host | None = None, *
     named = state._read_json(pointer).get("state")
     if isinstance(named, str) and named.strip():
         paths.append(Path(named))
-    # NMS Save Vault's own settings (not this process's state.json, which in another app is
-    # that app's): the installed app's, a run from source's, the one the pointer names
+    # NMS Save Vault's own settings: every state.json candidate (the installed app's, a run
+    # from source's) and the one the pointer names, never the pointer itself; a file without
+    # NMS Save Vault's "sources" is another app's (REVIEW_CORE CORE-03: the slice that left
+    # out this process's own path also left out a source run's, the same file on Linux/macOS)
     vaults = [Path(named)] if isinstance(named, str) and named.strip() else []
-    vaults += [p for p in candidates[2:]]
+    vaults += [p for p in candidates if not safety.same_path(p, pointer)]
     theirs = {os.path.normcase(os.path.abspath(p)) for p in vaults}
     try:
         at_default = safety.same_path(src, default or locations.default_vault_dir())

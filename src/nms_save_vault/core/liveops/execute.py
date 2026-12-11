@@ -206,7 +206,7 @@ def _run(ctx: OpContext, plan: PlacePlan, confirmed: frozenset[str],
                          undo_offer(plan, wts, op_id), "pending", None)
     at(ctx.faults, "after_validated")
     try:
-        for wt in wts:
+        for wt in once_per_plan(wts):
             finalize(wt)
     except Exception as exc:  # noqa: BLE001 - the write is verified; recovery finishes this
         log.warning("op %s: written and checked, not yet finalized: %s", op_id, exc)
@@ -594,6 +594,22 @@ def plan_key(wt: OpTarget) -> tuple:
     return (wt.folder, wt.xbox.pre_index_sha256, wt.xbox.new_header_raw)
 
 
+def once_per_plan(wts: list[OpTarget]) -> list[OpTarget]:
+    """``wts`` with each Xbox plan once: two slots of one Xbox account share a plan, which is
+    finalized or rolled back once (a second rollback of a plan the Xbox app uploaded found its
+    own re-flagged index "changed": a rollback that worked reported failed, REVIEW_CORE
+    CORE-02). Steam targets all stay, in order."""
+    seen, out = set(), []
+    for wt in wts:
+        if wt.xbox is not None:
+            key = plan_key(wt)
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(wt)
+    return out
+
+
 def validate(wt: OpTarget, tag: str) -> None:
     """D5 2.9.1: bytes, metas, order, mirror, containment. Raises ValidationError."""
     if wt.steam is not None:
@@ -672,7 +688,7 @@ def rollback_and_report(ctx: OpContext, op_id: str, plan: PlacePlan, applied: li
     labels = ", ".join(wt.rt.label for wt in applied)
     problems = []
     kept: list[str] = []
-    for wt in reversed(applied):
+    for wt in once_per_plan(list(reversed(applied))):
         try:
             rollback_target(ctx, wt, kept)
         except Exception as rollback_exc:  # noqa: BLE001 - reported, the op stays open

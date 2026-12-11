@@ -120,7 +120,7 @@ def test_macos_answers_from_ps(monkeypatch):
     ps = _Ps(MAC_PROCESSES)
     _on_mac(monkeypatch, ps)
     assert safety.is_game_running() is False
-    assert ps.asked == [["/bin/ps", "-axo", "comm="]]
+    assert ps.asked == [["/bin/ps", "-axww", "-o", "comm="]]
     ps.lines = [*MAC_PROCESSES, MAC_GAME]
     assert safety.is_game_running() is True
 
@@ -139,6 +139,15 @@ def test_macos_cannot_tell_when_ps_fails(monkeypatch):
                _Ps([])):
         _on_mac(monkeypatch, ps)
         assert safety.is_game_running() is None
+
+
+def test_the_mac_names_are_only_the_game_on_a_mac(proc, monkeypatch):
+    """REVIEW_CORE CORE-07: a Linux tool named "nms" is not the game."""
+    monkeypatch.setattr(safety, "PROC_ROOT", proc)
+    monkeypatch.setattr(safety.sys, "platform", "linux")
+    monkeypatch.setattr(safety, "_process_names", safety._posix_process_names)
+    _proc(proc, 4243, "nms")
+    assert safety.is_game_running() is False
 
 
 def test_another_system_still_cannot_tell(monkeypatch):

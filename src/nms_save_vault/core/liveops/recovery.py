@@ -42,6 +42,7 @@ from .execute import (
     LIVEOP_TIMEOUT,
     OpTarget,
     settled_key,
+    once_per_plan,
     plan_key,
     append_quietly,
     finalize,
@@ -697,15 +698,25 @@ def _is_post(op: _Open) -> bool:
         if wt.steam is not None:
             if any(_sha_of(wt.folder / f.name) != f.sha256 for f in wt.steam.files):
                 return False
-        elif msstore.pair_index_state(wt.xbox) != "post" or                 set(msstore.pair_xgs_states(wt.xbox).values()) - {"post"}:
+        elif (msstore.pair_index_state(wt.xbox) != "post"
+              or set(msstore.pair_xgs_states(wt.xbox).values()) - {"post"}
+              or not _blobs_written(wt.xbox)):
             return False
     return bool(op.targets)
+
+
+def _blobs_written(plan) -> bool:
+    """Every new blob (data and meta) of the Xbox plan is on disk as written: finalize then
+    removes the old ones they replace (REVIEW_CORE CORE-02)."""
+    return all(_sha_of(plan.folder / b.dir_name / b.data_name) == b.data_sha256
+               and _sha_of(plan.folder / b.dir_name / b.meta_name) == b.meta_sha256
+               for b in plan.blobs)
 
 
 def _finish_validated(ctx: OpContext, op: _Open) -> OpOutcome:
     rec = op.record
     try:
-        for wt in op.targets:
+        for wt in once_per_plan(op.targets):
             finalize(wt)
     except Exception as exc:  # noqa: BLE001 - the op stays open; said so
         log.warning("op %s: could not be finalized: %s", rec.op_id, exc)
@@ -723,7 +734,7 @@ def _back(ctx: OpContext, op: _Open, *, recovered: bool) -> OpOutcome:
     """The exact rollback of 2.9.2 from the recorded pre-image."""
     rec = op.record
     problems = []
-    for wt in reversed(op.targets):
+    for wt in once_per_plan(list(reversed(op.targets))):
         try:
             rollback_target(ctx, wt)
         except Exception as exc:  # noqa: BLE001 - reported; the op stays open
