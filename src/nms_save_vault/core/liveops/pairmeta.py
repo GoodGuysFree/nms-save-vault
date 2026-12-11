@@ -116,9 +116,13 @@ def _member(platform: Platform, slot: int, position: Position, src: SourceMember
             copy_of: Position | None, stamped: bool = True) -> PlannedMember:
     captured = facts(platform, src.meta_plain)
     plain = src.meta_plain
+    disk_ts = ts      # the file time is always now (or now - 1): Steam Cloud sees it as new
     if not stamped and copy_of is not None and captured.meta_ts:
-        ts, stamped = captured.meta_ts - 1, True       # a copy is one second older than its original
-    if captured.meta_ts and stamped:      # a meta without a save time keeps its bytes
+        # A copy's save time is one second older than its original's (REVIEW_CORE CORE-11).
+        ts, stamped = max(1, captured.meta_ts - 1), True
+    timed = has_save_time(platform, plain)
+    if timed and stamped:      # a meta without a save time keeps its bytes; a zero time
+        # in one that has the field is stamped too (REVIEW_CORE CORE-12)
         plain = _with_ts(platform, plain, ts)
     if platform == "steam":
         ordinal = slotmap.storage_ordinal(slotmap.file_no(slot, slotmap.member_index(position)))
@@ -129,11 +133,19 @@ def _member(platform: Platform, slot: int, position: Position, src: SourceMember
         ordinal, disk = None, plain       # Xbox metas are plaintext, the same in wgs and xgs
     write = MemberWrite(
         position=position, vid=src.vid, pid=src.pid, play_time=captured.play_time,
-        meta_ts=(ts if stamped else captured.meta_ts) if captured.meta_ts else 0,
+        meta_ts=(ts if stamped else captured.meta_ts) if timed else 0,
         source_meta_ts=captured.meta_ts or None,
         meta_plain_sha256=sha256_bytes(plain), meta_disk_sha256=sha256_bytes(disk),
-        disk_time=float(ts), ordinal=ordinal, copy_of=copy_of, origin=dict(src.origin))
+        disk_time=float(disk_ts), ordinal=ordinal, copy_of=copy_of, origin=dict(src.origin))
     return PlannedMember(write, disk)
+
+
+def has_save_time(platform: Platform, plain: bytes) -> bool:
+    """Whether the meta's layout has a save-time field (a vanilla Steam meta and a 280-byte
+    Xbox meta have none), whatever the time in it."""
+    if platform == "steam":
+        return len(plain) >= formats.META_LEN_WAYPOINT
+    return len(plain) >= msstore.MS_META_LEN_WORLDS_I
 
 
 def _with_ts(platform: Platform, plain: bytes, ts: int) -> bytes:

@@ -150,7 +150,10 @@ def re_key(meta: bytes, src_ordinal: int, dst_ordinal: int) -> bytes:
 
 
 def set_timestamp(plain: bytes, unix_ts: int) -> bytes:
-    """Return decrypted meta plaintext with the load-screen timestamp replaced."""
+    """Return decrypted meta plaintext with the load-screen timestamp replaced. Raises
+    ValueError for a layout with no save time (a vanilla meta)."""
+    if len(plain) < formats.OFF_TIMESTAMP + 4:
+        raise ValueError(f"a meta of {len(plain)} bytes has no save time to set")
     buf = bytearray(plain)
     struct.pack_into("<I", buf, formats.OFF_TIMESTAMP, unix_ts & _MASK)
     return bytes(buf)

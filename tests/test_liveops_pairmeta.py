@@ -196,3 +196,35 @@ def test_the_default_member_to_load_is_the_newer_one():
     assert default_load("xbox", None, member("B", 2, "xbox", play=1, ts=1)) == "B"
     with pytest.raises(ValueError):
         default_load("steam", None, None)
+
+
+@pytest.mark.parametrize("platform", ["steam", "xbox"])
+def test_an_unstamped_copy_keeps_an_old_save_time_but_gets_a_new_file_time(platform):
+    """REVIEW_CORE CORE-11: a restore of a one-member slot writes its copy one save-second
+    older, yet its file time is now - 1 like any write (never an old date for Steam Cloud)."""
+    a = member("A", 1, platform, play=3700, ts=1_791_500_000)
+    lw, ow = compute(SourcePair(platform, "A", a, None), target(platform), NOW, stamped=False)
+    assert ow.write.copy_of == "A"
+    assert (lw.write.meta_ts, ow.write.meta_ts) == (1_791_500_000, 1_791_499_999)
+    assert (lw.write.disk_time, ow.write.disk_time) == (float(NOW), float(NOW - 1))
+    one = member("A", 2, platform, play=10, ts=1)
+    _lw, ow = compute(SourcePair(platform, "A", one, None), target(platform), NOW, stamped=False)
+    assert ow.write.meta_ts == 1 and ow.write.disk_time == float(NOW - 1)
+
+
+@pytest.mark.parametrize("platform", ["steam", "xbox"])
+def test_a_zeroed_save_time_is_stamped_so_the_chosen_member_loads(platform):
+    """REVIEW_CORE CORE-12: a meta whose layout has a save time but holds 0 (another tool
+    zeroed it) is stamped like any other, so the loading member is the newer one."""
+    a = member("A", 1, platform, play=3700, ts=0)
+    b = member("B", 2, platform, play=3600, ts=1_791_500_000)
+    lw, ow = compute(SourcePair(platform, "A", a, b), target(platform), NOW)
+    assert (lw.write.meta_ts, ow.write.meta_ts) == (NOW, NOW - 1)
+    plain = (meta.decrypt(lw.meta_disk, lw.write.ordinal) if platform == "steam"
+             else lw.meta_disk)
+    assert pairmeta.facts(platform, plain).meta_ts == NOW
+
+
+def test_a_vanilla_meta_has_no_save_time_to_set():
+    with pytest.raises(ValueError):
+        meta.set_timestamp(bytes(formats.META_LEN_VANILLA), 1)
