@@ -143,8 +143,8 @@ def test_each_asset_reads_its_key_name_model_class_and_use():
 
 def test_a_pilot_keeps_its_key_when_its_traits_or_class_change():
     """A pilot is its NPC and its ship (the game tells squadron members apart by the ship's
-    seed); its traits and class are what it is like. Savecraft changes those (SC relay 222,
-    GGF 2026-12-04): the same pilot, changed - never one removed and another added."""
+    seed); its traits and class are what it is like. Savecraft changes those
+    (GGF 2026-12-04): the same pilot, changed - never one removed and another added."""
     root = obf(SAVE)
     (before,) = [a for a in assets_of(root) if a.kind == "pilot"]
     changed = copy.deepcopy(SAVE)
