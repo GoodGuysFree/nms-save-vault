@@ -8,6 +8,7 @@ features plus promote and undo. Every write goes through the safety-wrapped core
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 import threading
@@ -25,7 +26,7 @@ from .core import operations as ops
 from .core import liveops
 from .core.liveops import classic, plan_promote
 from .core import platform as host_platform
-from .core import playtime, savedir
+from .core import playtime, safety, savedir
 from .core import state as appstate
 from .core.catalog import OperationError, Vault
 from .ui import dpi, logfile, waiting
@@ -1856,6 +1857,10 @@ class App(tk.Tk):
         if not allowed:
             _showinfo("Install update", f"{why}\n\nYou can still download it from the releases page.")
             return
+        if self._running_work() is not None:      # the update closes the app (VAULT-04)
+            _showinfo("Install update", "An operation is still running. Install the update "
+                                        "when it has finished.", parent=self)
+            return
 
         size = f" (about {release.asset_size / 1_048_576:.0f} MB)" if release.asset_size else ""
         if confirm and not _askyesno(
@@ -1866,6 +1871,9 @@ class App(tk.Tk):
             f"Your settings, your vault and your saves are not touched.",
         ):
             return
+        view = self.__dict__.get("organizer_view")
+        if view is not None and not view.confirm_close():
+            return                    # an unsaved note: asked before the updater is started
 
         staged = self._download_update(release)
         if staged is None:
@@ -4265,8 +4273,44 @@ def main(argv=None) -> int:
         )
         root.destroy()
         return 1
-    App(**({"vault": options.vault} if options.vault else {})).mainloop()
+    with _one_window() as alone:
+        if not alone:
+            root = tk.Tk()
+            root.withdraw()
+            _showinfo("NMS Save Vault", "NMS Save Vault is already open. Use the window that is "
+                                        "open (it may be minimised or behind another window).",
+                      parent=root)
+            root.destroy()
+            return 1
+        App(**({"vault": options.vault} if options.vault else {})).mainloop()
     return 0
+
+
+#: Held by the one NMS Save Vault window for as long as it is open (REVIEW_NMSVAULT, GGF
+#: 2026-12-11: never two at once). The OS lets it go when the process ends, however it ends.
+INSTANCE_LOCK = "window.lock"
+
+
+@contextlib.contextmanager
+def _one_window():
+    """True while this process is the only NMS Save Vault window of this user; False when
+    another one has it. The command-line tool does not take it."""
+    path = host_platform.user_cache_dir() / INSTANCE_LOCK
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        held = safety.exclusive_lock(path, timeout=0)
+        held.__enter__()
+    except (safety.LockTimeout, RuntimeError):     # another window has it (or this one)
+        yield False
+        return
+    except OSError as exc:            # no lock to be had: never refuse to start for that
+        log.warning("could not take the one-window lock: %s", exc)
+        yield True
+        return
+    try:
+        yield True
+    finally:
+        held.__exit__(None, None, None)
 
 
 if __name__ == "__main__":

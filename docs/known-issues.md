@@ -23,8 +23,6 @@ that could lose or wedge data were fixed, these were judged rare or harmless and
 - **A two-save move cut off by a crash, then synced by Steam Cloud** before the next start can
   only be left as it is, with the asset in both saves. The same holds for an Undo of a
   two-save move cut off by a crash: it can stay half undone.
-- **Two NMS Save Vault windows at once:** the last to close keeps its window settings, and
-  the slot identities one found for old saves may be forgotten by the other.
 - **Xbox:** a failed write of an xgs mirror file is not rolled back by itself.
 - **An edit stopped while it is prepared** can leave a temporary copy in %TEMP% and an unused
   extract in the vault.
