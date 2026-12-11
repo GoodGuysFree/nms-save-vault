@@ -267,9 +267,22 @@ def test_the_game_running_question_defaults_to_no(app, monkeypatch, dialogs):
     dialogs.expect()
     asked = []
     monkeypatch.setattr(gui, "_askyesno", lambda t, m, **k: asked.append(k) or False)
-    monkeypatch.setattr(app, "_run_worker", lambda fn, force, msg: {"error": ops.GameRunningError("x")})
+    monkeypatch.setattr(app, "_run_worker", lambda fn, force, msg: {
+        "error": ops.GameRunningError("x", "GAME_STATE_UNKNOWN")})
     app._run(lambda force: None, success="ok")
     assert asked == [{"default": "no"}]
+
+
+def test_a_running_game_is_said_not_asked_about(app, monkeypatch, dialogs):
+    """REVIEW_NMSVAULT VAULT-10: going on while the game runs is refused anyway."""
+    dialogs.expect()
+    asked = []
+    monkeypatch.setattr(gui, "_askyesno", lambda t, m, **k: asked.append(k) or True)
+    monkeypatch.setattr(app, "_run_worker", lambda fn, force, msg: {
+        "error": ops.GameRunningError("x")})
+    app._run(lambda force: None, success="ok")
+    kind, title, message = dialogs.take()[-1]
+    assert asked == [] and kind == "showerror" and "Close the game" in message
 
 
 def test_an_unforeseen_error_is_a_sentence_not_a_repr(app, monkeypatch, dialogs):

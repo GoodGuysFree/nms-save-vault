@@ -260,8 +260,11 @@ def repair_damaged_index(ctx: OpContext, ref: LiveRef, vault: Vault, entry, live
     except ValueError as exc:
         why = str(exc)
     running = ctx.game_probe()
-    if running is True or (running is None and not allow_game_running):
-        raise ops.GameRunningError("No Man's Sky appears to be running. Close the game first.")
+    if running is True:
+        raise ops.GameRunningError("No Man's Sky is running. Close the game first.")
+    if running is None and not allow_game_running:
+        raise ops.GameRunningError("It could not be checked whether No Man's Sky is running.",
+                                   "GAME_STATE_UNKNOWN")
     try:
         with jr.liveop_lock(ctx, timeout=LIVEOP_TIMEOUT):
             return _repair_locked(ctx, ref, vault, entry, live_dir, raw, why)
@@ -725,7 +728,7 @@ def _run(ctx: OpContext, plan: PlacePlan, op: str, allow_game_running: bool,
 
 def _error(code: str, text: str) -> ops.OperationError:
     if code in ("GAME_RUNNING", "GAME_STATE_UNKNOWN"):
-        return ops.GameRunningError(text)
+        return ops.GameRunningError(text, code)
     return ops.OperationError(text)
 
 

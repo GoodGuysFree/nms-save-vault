@@ -212,3 +212,12 @@ def test_gui_tree_redacts_row_text_and_values(configured, gui_app):
         assert tree.item(node, "values") == ("slot 9 from Main",)
     finally:
         tree.destroy()
+
+
+def test_the_store_commands_print_through_the_filter_too(monkeypatch, capsys, amap):
+    """REVIEW_NMSVAULT VAULT-06: cli_store printed raw, unlike cli.py and cli_live.py."""
+    from nms_save_vault import cli_store
+    monkeypatch.setattr(aliases, "_active", amap)
+    cli_store.print(f"error: cannot read C:/Steam/st_{STEAM_ID}/save.hg")
+    out = capsys.readouterr().out
+    assert STEAM_ID not in out and "Main" in out

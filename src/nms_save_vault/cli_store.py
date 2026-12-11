@@ -4,13 +4,23 @@ unless asked: the upgrade only by ``nmsvault-cli store upgrade``, after the owne
 from __future__ import annotations
 
 import argparse
+import builtins
 import sys
 from pathlib import Path
 
-from .core import locations
+from .core import aliases, locations
 from .core import state as appstate
 from .core import store as vstore
 from .core.store.errors import StoreNotUpgraded, StoreUnavailable
+
+
+_print = builtins.print
+
+
+def print(*args, **kwargs) -> None:  # noqa: A001 - every line goes through the alias filter
+    """As in cli.py: a configured account alias never shows its real id here either
+    (REVIEW_NMSVAULT VAULT-06)."""
+    _print(*(aliases.redact(a) for a in args), **kwargs)
 
 
 def add_commands(sub: argparse._SubParsersAction) -> None:
@@ -151,7 +161,6 @@ def cmd_store_fold(args) -> int:
 
 
 def cmd_store_copy_in(args) -> int:
-    from .core import aliases
 
     state = appstate.load()
     store = vstore.open_store(_vault_root(args, state), app_state=state)

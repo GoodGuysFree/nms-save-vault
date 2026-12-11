@@ -1253,7 +1253,9 @@ def main(argv=None) -> int:
         print(str(e), file=sys.stderr)
         return 3
     except ops.GameRunningError as e:
-        print(f"refused: {e}\n(close the game, then run the command again)", file=sys.stderr)
+        hint = ("(if you are sure the game is closed, run the command again with --force)"
+                if e.unknown else "(close the game, then run the command again)")
+        print(f"refused: {e}\n{hint}", file=sys.stderr)
         return 2
     except TargetError as e:
         print(f"error: {cli_live.explain(e)}", file=sys.stderr)

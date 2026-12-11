@@ -46,7 +46,16 @@ SPACE_MARGIN = 100 * 1024 * 1024
 
 
 class GameRunningError(OperationError):
-    pass
+    """The game is running (``code`` GAME_RUNNING: never written), or whether it runs could not
+    be checked (GAME_STATE_UNKNOWN: written when the caller allows it)."""
+
+    def __init__(self, message: str = "", code: str = "GAME_RUNNING") -> None:
+        super().__init__(message)
+        self.code = code
+
+    @property
+    def unknown(self) -> bool:
+        return self.code == "GAME_STATE_UNKNOWN"
 
 
 class ValidationError(OperationError):
@@ -133,14 +142,6 @@ def _hg_files(folder: Path) -> list[Path]:
 def _member_paths(folder: Path, file_no: int) -> tuple[Path, Path]:
     ref = SaveFileRef(file_no)
     return folder / ref.data_name, folder / ref.meta_name
-
-
-def _guard_game(allow_game_running: bool, warnings: list[str]) -> None:
-    running = safety.is_game_running()
-    if running is True and not allow_game_running:
-        raise GameRunningError("No Man's Sky appears to be running. Close the game first.")
-    if running is None:
-        warnings.append("Could not determine whether the game is running.")
 
 
 def _is_xbox(path: Path) -> bool:
