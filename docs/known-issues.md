@@ -18,7 +18,8 @@ that could lose or wedge data were fixed, these were judged rare or harmless and
 
 - **Undo from the Organizer of a whole-folder restore leaves the account data.** Undo last
   restore asks whether to put the account data back; the Organizer's Undo does not.
-- **Pin and unpin of one version at the same moment from two windows** can lose one of them.
+- **Pin and unpin of one version at the same moment from NMS Save Vault and NMS Savecraft**
+  can lose one of them.
 - **A two-save move cut off by a crash, then synced by Steam Cloud** before the next start can
   only be left as it is, with the asset in both saves. The same holds for an Undo of a
   two-save move cut off by a crash: it can stay half undone.
