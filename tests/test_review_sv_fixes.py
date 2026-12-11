@@ -1,0 +1,129 @@
+"""The fixes of the independent NMS Save Vault review (REVIEW_NMSVAULT, 2026-12-11) that are
+not in a test file of their own: VAULT-07 (mouse bindings per windowing system), VAULT-10 (the
+game running vs not known), VAULT-12 (the updater's rollback and version compares), VAULT-13
+(pinned runtime hashes), VAULT-16 (the facts refresh throttled)."""
+from __future__ import annotations
+
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from nms_save_vault import updates
+from nms_save_vault.core import operations as ops
+from nms_save_vault.ui import pointer
+
+
+# --- VAULT-07 ----------------------------------------------------------------------------------
+
+
+class _Widget:
+    def __init__(self, system: str) -> None:
+        self.system, self.bound = system, {}
+        self.tk = types.SimpleNamespace(call=lambda *a: system)
+
+    def bind(self, sequence, handler, add=None):
+        self.bound[sequence] = handler
+
+
+def test_the_wheel_scrolls_on_linux_too():
+    seen = []
+    w = _Widget("x11")
+    pointer.bind_wheel(w, lambda e: seen.append(e.delta))
+    w.bound["<Button-4>"](types.SimpleNamespace())
+    w.bound["<Button-5>"](types.SimpleNamespace())
+    assert seen == [120, -120] and "<MouseWheel>" in w.bound
+    assert set(_bound(pointer.bind_wheel, "win32")) == {"<MouseWheel>"}
+
+
+def _bound(bind, system):
+    w = _Widget(system)
+    bind(w, lambda e: None)
+    return w.bound
+
+
+def test_a_context_menu_opens_with_the_mac_s_right_button():
+    assert set(_bound(pointer.bind_context_menu, "aqua")) == {"<Button-2>", "<Control-Button-1>"}
+    assert set(_bound(pointer.bind_context_menu, "win32")) == {"<Button-3>"}
+    assert set(_bound(pointer.bind_context_menu, "x11")) == {"<Button-3>"}
+
+
+# --- VAULT-10 ----------------------------------------------------------------------------------
+
+
+def test_a_game_that_runs_and_one_not_known_are_told_apart(monkeypatch, capsys):
+    from nms_save_vault import cli
+    assert not ops.GameRunningError("runs").unknown
+    assert ops.GameRunningError("?", "GAME_STATE_UNKNOWN").unknown
+    monkeypatch.setattr(cli, "_check_paths", lambda args: None)
+    monkeypatch.setattr(cli, "_absolutize", lambda args: None)
+    for code, hint in (("GAME_RUNNING", "close the game"), ("GAME_STATE_UNKNOWN", "--force")):
+        def refuse(_args, code=code):
+            raise ops.GameRunningError("refused here", code)
+        monkeypatch.setattr(cli, "parse_args", lambda argv=None, f=refuse: types.SimpleNamespace(
+            func=f))
+        assert cli.main(["status"]) == 2
+        assert hint in capsys.readouterr().err
+
+
+# --- VAULT-12 ----------------------------------------------------------------------------------
+
+
+def test_the_updater_puts_back_the_files_beside_the_launcher_too():
+    script = updates._UPDATER
+    assert 'top.backup' in script.split(":ready", 1)[1].split("xcopy", 1)[0]
+    assert '"%WORK%\\top.backup\\*"' in script.split(":rollback", 1)[1]
+
+
+def test_versions_compare_padded():
+    assert updates._same_version("0.7.3", "0.7.3.0")
+    assert not updates._same_version("0.7.3", "0.7.3.1")
+    assert not updates._same_version("", "")
+
+
+def test_the_notes_up_to_latest_keep_a_padded_equal(monkeypatch):
+    payload = [{"tag_name": "v0.7.3.0", "body": "x"}, {"tag_name": "v0.7.2", "body": "y"}]
+    monkeypatch.setattr(updates, "_get_json", lambda url, timeout: payload)
+    assert [n.version for n in updates.fetch_notes("0.7.2", "0.7.3")] == ["0.7.3.0"]
+
+
+# --- VAULT-13 ----------------------------------------------------------------------------------
+
+
+def test_a_runtime_without_a_pinned_hash_is_refused():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
+    try:
+        import build_posix_kit as kit
+    finally:
+        sys.path.pop(0)
+    for target in kit.TARGETS.values():
+        assert len(kit.expected_sha256(kit.asset_name(target))) == 64
+    with pytest.raises(SystemExit, match="no pinned SHA-256"):
+        kit.expected_sha256("cpython-9.9.9-unknown.tar.gz")
+    ps1 = (Path(__file__).resolve().parents[1] / "packaging" / "build_portable.ps1").read_text(
+        encoding="utf-8")
+    assert "Get-FileHash" in ps1 and "$Pinned[$FileName]" in ps1
+
+
+# --- VAULT-16 ----------------------------------------------------------------------------------
+
+
+def test_a_burst_of_index_results_redraws_the_table_at_most_every_few_seconds(monkeypatch):
+    from nms_save_vault.ui.organizer import view as V
+    clock = [100.0]
+    monkeypatch.setattr(V.time, "monotonic", lambda: clock[0])
+    later = []
+    redrawn = []
+    fake = types.SimpleNamespace(
+        FACTS_REFRESH_S=3.0, _facts_refresh_at=0.0, _facts_refresh_due=False,
+        table=types.SimpleNamespace(refresh=lambda: redrawn.append(clock[0])),
+        after=lambda ms, fn: later.append(fn), winfo_exists=lambda: True)
+    fake._refresh_facts = lambda **k: V.OrganizerView._refresh_facts(fake, **k)
+    fake._facts_refresh_late = lambda: V.OrganizerView._facts_refresh_late(fake)
+    for _ in range(5):
+        fake._refresh_facts(throttled=True)
+    assert redrawn == [100.0] and len(later) == 1          # one now, one more after the burst
+    clock[0] = 103.5
+    later[0]()
+    assert redrawn == [100.0, 103.5]

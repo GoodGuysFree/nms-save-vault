@@ -133,7 +133,6 @@ def fetch_notes(current: str, latest: str, url: str = API_RELEASES,
     payload = _get_json(url, timeout)
     if not isinstance(payload, list):
         raise UpdateCheckError("unexpected response from GitHub: not a list of releases")
-    top = parse_version(latest)
     out = []
     for item in payload:
         if not isinstance(item, dict) or item.get("draft") or item.get("prerelease"):
@@ -142,7 +141,7 @@ def fetch_notes(current: str, latest: str, url: str = API_RELEASES,
         if not _APP_TAG.fullmatch(tag):
             continue
         version = tag.lstrip("vV")
-        if not is_newer(version, current) or parse_version(version) > top:
+        if not is_newer(version, current) or is_newer(version, latest):   # padded (VAULT-12)
             continue
         out.append(ReleaseNotes(version, str(item.get("published_at") or "")[:10],
                                 str(item.get("body") or "")))
@@ -501,6 +500,11 @@ ping -n 2 127.0.0.1 >nul
 goto wait
 
 :ready
+rem The files beside the launcher (the Python DLLs, its ._pth, the command-line launcher)
+rem are replaced too: keep a copy of each, so a failed copy puts them back as well.
+mkdir "%WORK%\top.backup" >nul 2>&1
+for %%F in ("%DST%\*") do copy /y "%%~fF" "%WORK%\top.backup\" >nul 2>&1
+
 rem Move the old runtime aside instead of deleting it, so a failed copy can put back
 rem exactly what was there. state.json and accounts.ini live in the install folder and
 rem are never in the zip, so the user's settings survive untouched.
@@ -528,6 +532,7 @@ goto cleanup
 >>"%LOG%" echo ERROR: the copy failed; restoring the previous version
 if exist "%DST%\_runtime" rmdir /s /q "%DST%\_runtime"
 if exist "%DST%\_runtime.old" ren "%DST%\_runtime.old" "_runtime"
+copy /y "%WORK%\top.backup\*" "%DST%\" >nul 2>&1
 copy /y "%BACKUP%" "%DST%\%EXE%" >nul 2>&1
 call :say "The update could not be installed and the previous version was restored. Details: %LOG%"
 start "" "%DST%\%EXE%"
@@ -637,7 +642,9 @@ def prepare(
 
 
 def _same_version(a: str, b: str) -> bool:
-    return parse_version(a) == parse_version(b)
+    """Equal as versions: 0.7.3 and 0.7.3.0 are one (REVIEW_NMSVAULT VAULT-12)."""
+    x, y = parse_version(a), parse_version(b)
+    return bool(x) and bool(y) and not is_newer(a, b) and not is_newer(b, a)
 
 
 def _cmd_exe() -> str:
