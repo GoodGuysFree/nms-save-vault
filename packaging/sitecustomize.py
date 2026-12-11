@@ -105,6 +105,21 @@ def _app_arguments(command_line: list[str]) -> list[str] | None:
     return command_line[i:]
 
 
+def _exit_code(code: object) -> int:
+    """The process exit code for what ``main()`` returned or ``SystemExit`` carried, as Python
+    itself does it: None is 0, an int is itself, anything else (the CLI's ``SystemExit("why")``
+    refusals) is printed to stderr and is 1. Never raises (REVIEW_NMSVAULT VAULT-17)."""
+    if code is None:
+        return 0
+    if isinstance(code, int):
+        return code
+    try:
+        print(code, file=sys.stderr)
+    except Exception:  # noqa: BLE001 - no stream to say it on: the code still says it
+        pass
+    return 1
+
+
 def _run(front_end: str, argv: list[str]) -> None:
     runtime = Path(sys.executable).resolve().parent / "_runtime"
     os.environ.setdefault("TCL_LIBRARY", str(runtime / "tcl" / "tcl8.6"))
@@ -116,9 +131,9 @@ def _run(front_end: str, argv: list[str]) -> None:
             from nms_save_vault.gui import main
         else:
             from nms_save_vault.cli import main
-        code = int(main() or 0)
+        code = _exit_code(main())
     except SystemExit as exc:
-        code = int(exc.code or 0)
+        code = _exit_code(exc.code)
     except BaseException:
         import traceback
 

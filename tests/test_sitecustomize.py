@@ -8,6 +8,7 @@ decision -- and the arguments handed to the app -- come from ``sys.orig_argv``.
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -115,3 +116,37 @@ def test_an_old_nmsvault_exe_is_cleaned_up_on_install_update_and_uninstall():
     assert old in updates._UPDATER
     for name in ("install.bat", "uninstall.bat"):
         assert old in (ROOT / "installer" / name).read_text(encoding="ascii")
+
+
+@pytest.mark.parametrize(("raised", "code", "said"), [
+    (SystemExit("nmsvault-cli: no vault there"), 1, "nmsvault-cli: no vault there\n"),
+    (SystemExit(3), 3, ""),
+    (SystemExit(None), 0, ""),
+    (SystemExit(), 0, ""),
+], ids=["a message", "a number", "None", "nothing"])
+def test_a_cli_exit_with_a_message_says_it_and_exits_1(monkeypatch, capsys, raised, code, said):
+    """REVIEW_NMSVAULT VAULT-17: SystemExit("why") - every CLI refusal - once made int() raise
+    inside the bootstrap, so python.exe went on to run the command word as a script."""
+    import types
+
+    spec = importlib.util.spec_from_file_location("nmsvault_sitecustomize_exit", SITECUSTOMIZE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def main():
+        raise raised
+
+    monkeypatch.setitem(sys.modules, "nms_save_vault.cli", types.SimpleNamespace(main=main))
+    exits = []
+
+    def fake_exit(n):
+        exits.append(n)
+        raise KeyboardInterrupt          # stands in for the process ending here
+
+    monkeypatch.setattr(module.os, "_exit", fake_exit)
+    monkeypatch.setattr(sys, "argv", list(sys.argv))
+    for var in ("TCL_LIBRARY", "TK_LIBRARY"):        # _run sets them only when unset; undo restores
+        monkeypatch.setenv(var, os.environ.get(var, "unused"))
+    with pytest.raises(KeyboardInterrupt):
+        module._run("cli", ["nmsvault-cli.exe", "list"])
+    assert exits == [code] and capsys.readouterr().err == said
