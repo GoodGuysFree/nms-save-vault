@@ -7,6 +7,19 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- Fixes from an independent review of the core, all first released as core 0.7.2.1.
+  On a Mac, a wide-column terminal setting could make the app think the game was closed while
+  it ran. An Xbox write into two slots that the Xbox app had already uploaded, then undone,
+  was reported as failed although it was put back; and a deleted Xbox save it was undone into
+  stays deleted. Settings of every copy of NMS Save Vault follow a vault moved from its
+  default folder. GOG saves get GOG's owner code. A panic restore with no backup named puts
+  back the account data of the one it chose. Importing a vault and thinning never run at the
+  same time. A restore of a slot with one save gives its copy a new file date (Steam Cloud
+  wants new dates), and a save whose save time another tool zeroed is stamped like any
+  other. An upgrade of an old vault cut off at one exact moment no longer leaves it marked
+  damaged. Closing no longer waits for the search index to warm up. A refusal says GOG, not
+  Steam, for GOG's folder.
+
 ## 0.7.2 - 2026-12-10
 
 - See what's new before you update.
