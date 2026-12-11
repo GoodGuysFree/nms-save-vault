@@ -85,9 +85,10 @@ cd NMSSaveVault
 On macOS, open `NMSSaveVault.app`. The first time, **right-click it and choose Open**, because
 it is not signed by a registered Apple developer. Keep it in the folder it came in.
 
-Python and Tk come with the kit, and nothing is installed. Settings go to
-`~/.config/NMSSaveVault` on Linux and `~/Library/Application Support/NMSSaveVault` on macOS.
-Delete the folder to be rid of the app. Self-updating is Windows only for now.
+Python and Tk come with the kit, and nothing is installed. The app's settings stay in the kit's
+folder. Your backups do not: the vault is a folder of its own, by default
+`~/.local/share/NMSSaveVault/Vault` on Linux and `~/Library/Application Support/NMSSaveVault/Vault`
+on macOS, unless you choose another. Delete the kit's folder to be rid of the app; the vault stays. Self-updating is Windows only for now.
 
 **Please tell us how it went**, working or not:
 [open an issue](https://github.com/GoodGuysFree/nms-save-vault/issues). The most useful line
