@@ -121,6 +121,20 @@ def test_an_upgrade_killed_right_after_making_the_store_folder_is_cleaned_up(leg
     assert not [code for code, _text in plan.problems if code == "damaged"]
 
 
+def test_an_upgrade_killed_while_writing_its_marker_is_cleaned_up(legacy_vault):
+    """REVIEW_CORE CORE-17: the temp file of upgrade.json is all store/state/ holds."""
+    vault, live = legacy_vault
+    state = vault.root / "store" / "state"
+    state.mkdir(parents=True)
+    (state / ".upgrade.tmp_abc123.part").write_bytes(b'{"state": "cop')
+    cleaned = vstore.cleanup_interrupted_upgrade(vault.root)
+    assert cleaned is not None and not (vault.root / "store").exists()
+    (state).mkdir(parents=True)
+    (state / "other.part").write_bytes(b"?")                 # not ours: kept, nothing removed
+    assert vstore.cleanup_interrupted_upgrade(vault.root) is None
+    assert (state / "other.part").is_file()
+
+
 def test_a_store_folder_holding_anything_is_never_removed(legacy_vault):
     vault, _live = legacy_vault
     (vault.root / "store" / "state").mkdir(parents=True)

@@ -426,7 +426,8 @@ def cleanup_interrupted_upgrade(vault_root: str | Path) -> UpgradeResult | None:
 def _remove_empty_skeleton(root: Path) -> UpgradeResult | None:
     """An upgrade killed after it made ``store/`` (and ``store/state/``) but before it wrote
     ``upgrade.json`` leaves only those empty folders, which would make the vault read as a
-    damaged store for good. Only empty folders are removed, never a file."""
+    damaged store for good. Only empty folders are removed, and the temp file of
+    ``upgrade.json`` a kill during its write left (REVIEW_CORE CORE-17); never another file."""
     store = store_root(root)
     try:
         inside = sorted(p.name for p in store.iterdir()) if store.is_dir() else None
@@ -437,6 +438,8 @@ def _remove_empty_skeleton(root: Path) -> UpgradeResult | None:
     try:
         with safety.exclusive_lock(upgrade_lock_path(root), timeout=0):
             if STATE in inside:
+                for part in (store / STATE).glob(_UPGRADE_TEMP + "*.part"):
+                    part.unlink()
                 (store / STATE).rmdir()             # fails (and stops) unless empty
             store.rmdir()
     except (safety.LockTimeout, RuntimeError, OSError):
@@ -510,6 +513,9 @@ def _rename_retrying(src: Path, dest: Path) -> None:
             if attempt == 4:
                 raise
             time.sleep(0.2)
+
+
+_UPGRADE_TEMP = f".{Path(UPGRADE_JSON).stem}.tmp_"     # the temp file of upgrade.json
 
 
 def _write_json(path: Path, body: dict) -> None:
