@@ -439,8 +439,11 @@ def save(state: AppState, path: str | Path | None = None) -> Path:
         return p
     safety.atomic_write_bytes(p, json.dumps(state.to_dict(), indent=2).encode("utf-8"),
                               temp_prefix=p.name + ".tmp_")
-    if path is None and state.vault and not development_run():
-        _point_to(state.vault, p)
+    if path is None and not development_run():
+        # Also with no vault chosen (the default one): the pointer is how an app sharing the
+        # vault finds this state.json - a kit keeps it where no other app looks - to make it
+        # follow a move of the default vault (REVIEW_CORE CORE-03).
+        _point_to(state.vault or None, p)
     return p
 
 
@@ -477,9 +480,10 @@ def pointer_path(host: platform.Host | None = None) -> Path:
     return platform.user_config_dir(host) / POINTER
 
 
-def _point_to(vault: str, settings: Path, host: platform.Host | None = None) -> None:
+def _point_to(vault: str | None, settings: Path, host: platform.Host | None = None) -> None:
     """Name the vault in :data:`POINTER` for other apps sharing it, with the ``state.json`` that
-    chose it: a reader checks that file still names that vault. Never fails the save."""
+    chose it: a reader checks that file still names that vault. ``vault`` None: the default
+    vault (a reader then goes on to the other files). Never fails the save."""
     from . import safety
 
     target = pointer_path(host)

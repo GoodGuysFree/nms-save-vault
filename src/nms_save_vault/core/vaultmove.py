@@ -253,6 +253,18 @@ def repoint_settings(src: Path, dest: Path, host: platform.Host | None = None, *
             log.warning("%s was not changed to name the moved vault: %s", path.name, exc)
             continue
         done.append(path)
+    # A pointer for the default vault names none ("vault" null): once the state.json it
+    # names follows the move, it names the new folder too (REVIEW_CORE CORE-03).
+    if (isinstance(named, str) and named.strip() and pointer.is_file()
+            and any(safety.same_path(d, named) for d in done)
+            and state._read_json(pointer).get("vault") is None):
+        body = {"vault": str(dest), "state": named}
+        try:
+            safety.atomic_write_bytes(pointer, json.dumps(body).encode("utf-8"),
+                                      temp_prefix=pointer.name + ".tmp_")
+            done.append(pointer)
+        except OSError as exc:
+            log.warning("%s was not changed to name the moved vault: %s", pointer.name, exc)
     return done
 
 

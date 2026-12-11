@@ -78,6 +78,30 @@ def test_a_source_run_s_settings_follow_the_default_vault_too(tmp_path, monkeypa
     assert json.loads(settings.read_text(encoding="utf-8"))["vault"] == str(dest)
 
 
+def test_a_kit_on_the_default_vault_is_found_and_follows_a_move(tmp_path, monkeypatch):
+    """A kit keeps its state.json beside the program, where no other app looks; with no vault
+    chosen it wrote no pointer, so a move of the default vault by NMS Savecraft left it on the
+    old folder (REVIEW_CORE CORE-03, Linux and macOS kits). Now the pointer names it."""
+    from nms_save_vault.core import state
+    kit = tmp_path / "kit"
+    kit.mkdir()
+    monkeypatch.setenv("NMSVAULT_PORTABLE_ROOT", str(kit))
+    for var, sub in (("APPDATA", "Roaming"), ("LOCALAPPDATA", "Local"), ("XDG_CONFIG_HOME", "xdg")):
+        monkeypatch.setenv(var, str(tmp_path / sub))
+    assert not state.development_run()
+    state.save(state.AppState())                                # the default vault: "vault" null
+    pointer = json.loads(state.pointer_path().read_text(encoding="utf-8"))
+    assert pointer == {"vault": None, "state": str(kit / "state.json")}
+    assert state.chosen_vault() is None                         # null names no vault: the default
+    monkeypatch.delenv("NMSVAULT_PORTABLE_ROOT")                # now NMS Savecraft moves it
+    default, dest = tmp_path / "_SaveVault", tmp_path / "moved"
+    changed = vaultmove.repoint_settings(default, dest, default=default)
+    assert kit / "state.json" in changed
+    assert json.loads((kit / "state.json").read_text(encoding="utf-8"))["vault"] == str(dest)
+    dest.mkdir()
+    assert state.chosen_vault() == dest                        # the pointer follows too
+
+
 # --- CORE-04 -----------------------------------------------------------------------------------
 
 

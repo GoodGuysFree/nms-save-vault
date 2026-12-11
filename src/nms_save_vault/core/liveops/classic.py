@@ -194,9 +194,18 @@ def _restore_and_follow(ctx: OpContext, plan, op: str, allow_game_running: bool,
         raise
     result.warnings += notes
     if ref.platform == "xbox" and not restore_accountdata:
+        from .planner import game_warning, vault_problem
         with jr.liveop_lock(ctx, timeout=LIVEOP_TIMEOUT):
-            kept = _give_missing_xbox_account_data(ctx, entry.id, live_dir, ref,
-                                                   op_id=follow)
+            # The lock was let go after the restore: a game started, or a vault gone, in
+            # between leaves the account data alone (REVIEW_CORE CORE-06).
+            gate = vault_problem(ctx) or game_warning(ctx)
+            if gate is not None and gate.code != "GAME_STATE_UNKNOWN":
+                if follow is not None:
+                    account_ops.end_quietly(ctx, follow, "not_started")
+                kept = f"The account data was not given to this Xbox account: {gate.text}"
+            else:
+                kept = _give_missing_xbox_account_data(ctx, entry.id, live_dir, ref,
+                                                       op_id=follow)
         if kept:
             result.warnings.append(kept)
     if restore_accountdata:

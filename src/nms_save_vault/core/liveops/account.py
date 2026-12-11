@@ -44,7 +44,7 @@ from .execute import _game_problem, append_quietly, refused
 from .faults import at
 from .model import OpOutcome, Warning
 from . import planner
-from .planner import recovery_pending, vault_problem, warning
+from .planner import game_warning, recovery_pending, vault_problem, warning
 from .slots import read_account as _account_now
 from .targets import account_label, resolve_account
 
@@ -801,6 +801,14 @@ def write_files(ctx: OpContext, account: LiveRef, files: Mapping[str, bytes],
         return _write_files(ctx, account, files, what, op_id)
     try:
         with opjournal.liveop_lock(ctx):
+            # A follower of a restore takes the lock again after the restore let it go: the
+            # game started, or the vault went, in between refuses it (REVIEW_CORE CORE-06).
+            # A game the restore could not check (confirmed then) does not.
+            gate = vault_problem(ctx) or game_warning(ctx)
+            if gate is not None and gate.code != "GAME_STATE_UNKNOWN":
+                if op_id is not None:
+                    end_quietly(ctx, op_id, "not_started")
+                return refused(None, gate.code, gate.text)
             return _write_files(ctx, account, files, what, op_id)
     except opjournal.LiveOpBusy:
         if op_id is not None:

@@ -117,3 +117,15 @@ def test_an_older_core_only_leaves_a_stopped_account_restore(world):
     (rec,) = _ops(world)
     op = recovery._open(world.ctx, rec)
     assert op.damaged and op.state == "other"
+
+
+def test_a_game_started_after_the_restore_leaves_the_account_data_alone(world):
+    """REVIEW_CORE CORE-06: the account write takes the live-op lock again after the restore
+    let it go; the game started in between refuses it, and nothing is written."""
+    before = _files(world.live)
+    world.ctx.game_probe = lambda: True
+    outcome = _rollback(world)
+    assert outcome.status == "refused" and outcome.code == "GAME_RUNNING"
+    assert _files(world.live) == before and _ops(world) == []
+    world.ctx.game_probe = lambda: None                  # not known: the restore confirmed that
+    assert _rollback(world).status == "done"
