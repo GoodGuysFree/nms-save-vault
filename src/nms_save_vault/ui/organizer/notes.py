@@ -530,6 +530,7 @@ class NotesWindow(tk.Toplevel):
             set_label(self.status, "Unsaved changes: Save note or Revert first, then close.")
             return False
         if not answer:
+            self.loaded_text = self.editor.get("1.0", "end-1c")   # discarded: never asked again
             return True
         try:
             with waiting.wait_cursor(self):     # written under the vault's lock

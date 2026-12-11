@@ -320,6 +320,18 @@ def test_a_download_that_is_not_the_promised_version_is_refused(staged, monkeypa
         updates.prepare(wrong, install, workdir=work, pid=4242)
 
 
+def test_a_download_with_no_app_in_it_is_refused(staged, monkeypatch, tmp_path):
+    """REVIEW_NMSVAULT VAULT-12: no _runtime version file means no program to install."""
+    release, install, work = staged
+    hollow = tmp_path / "hollow.zip"
+    with zipfile.ZipFile(hollow, "w") as z:
+        z.writestr(f"{updates.APP_FOLDER}/{updates.LAUNCHER}", "MZ fake")
+    monkeypatch.setattr(updates, "download", lambda url, dest, progress=None, timeout=None:
+                        Path(dest).write_bytes(hollow.read_bytes()) and Path(dest))
+    with pytest.raises(updates.UpdateInstallError, match="holds no NMS Save Vault program"):
+        updates.prepare(release, install, workdir=work, pid=4242)
+
+
 def test_prepare_verifies_the_signature_before_writing_the_script(staged, monkeypatch):
     release, install, work = staged
     monkeypatch.setattr(
@@ -481,6 +493,39 @@ def test_declining_the_confirmation_downloads_nothing(gui_app, monkeypatch):
         "9.9.9", "https://example/rel", asset_url="https://github.com/a.zip"
     )
     gui_app.on_install_update()
+
+
+def test_install_waits_for_a_running_operation(gui_app, monkeypatch):
+    """REVIEW_NMSVAULT VAULT-04: the update closes the app, so never while work runs."""
+    from nms_save_vault import gui
+
+    shown = []
+    monkeypatch.setattr(updates, "can_install", lambda release=None: (True, ""))
+    monkeypatch.setattr(gui, "_showinfo", lambda *a, **k: shown.append(a))
+    monkeypatch.setattr(gui_app, "_running_work", lambda: "worker")
+    monkeypatch.setattr(updates, "prepare", lambda *a, **k: pytest.fail("must not download"))
+    monkeypatch.setattr(updates, "launch", lambda *a, **k: pytest.fail("must not install"))
+    gui_app._release = updates.Release(
+        "9.9.9", "https://example/rel", asset_url="https://github.com/a.zip"
+    )
+    gui_app.on_install_update(confirm=False)
+    assert shown and "still running" in shown[0][1]
+
+
+def test_install_asks_about_an_unsaved_note_before_the_updater_starts(gui_app, monkeypatch):
+    from nms_save_vault import gui
+
+    monkeypatch.setattr(updates, "can_install", lambda release=None: (True, ""))
+    monkeypatch.setattr(gui_app, "_running_work", lambda: None)
+    view = gui_app.__dict__.get("organizer_view")
+    if view is None:
+        pytest.skip("no Organizer view in this window")
+    monkeypatch.setattr(view, "confirm_close", lambda: False)        # Cancel: keep editing
+    monkeypatch.setattr(gui_app, "_download_update", lambda r: pytest.fail("must not download"))
+    gui_app._release = updates.Release(
+        "9.9.9", "https://example/rel", asset_url="https://github.com/a.zip"
+    )
+    gui_app.on_install_update(confirm=False)
 
 
 def test_install_without_a_check_first_says_so(gui_app, monkeypatch):

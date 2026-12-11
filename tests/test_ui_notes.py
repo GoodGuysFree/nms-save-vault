@@ -190,6 +190,16 @@ def test_discarding_closes_without_saving(window, world):
     assert world.organizer.notes.save_note(PIDS["main"]).text != "throw away"
 
 
+def test_discard_is_asked_once(window):
+    """REVIEW_NMSVAULT VAULT-04: after Discard a later close (the app's) does not ask again."""
+    asked = []
+    window.ask = lambda *a, **k: asked.append(a) or False
+    _type(window, "throw away")
+    assert window.confirm_close() is True and window.confirm_close() is True
+    assert len(asked) == 1
+    window.destroy()
+
+
 def test_closing_the_main_window_asks_about_an_unsaved_note(gui_app, world, window):
     from nms_save_vault.ui.organizer import view as V
 

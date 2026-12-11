@@ -75,7 +75,8 @@ class UpdateNotesWindow(_Dialog):
         keep_on_screen(self)
         self._ready()
         worker.submit(fetch or updates.fetch_notes, __version__, release.version,
-                      on_done=weak(self._loaded), on_error=weak(self._failed))
+                      on_done=weak(self._loaded), on_error=weak(self._failed),
+                      background=True)    # a read: never holds up a close or an install
 
     def _show(self, text: str) -> None:
         self.text.configure(state="normal")

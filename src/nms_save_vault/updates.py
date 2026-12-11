@@ -614,7 +614,10 @@ def prepare(
     app_dir = unpack(zip_path, work / "unpacked")
 
     found = staged_version(app_dir)
-    if found and not _same_version(found, release.version):
+    if not found:           # no app code in it: installing would leave a broken app (VAULT-12)
+        raise UpdateInstallError("the download holds no NMS Save Vault program. Nothing was "
+                                 "installed.")
+    if not _same_version(found, release.version):
         raise UpdateInstallError(
             f"the download says it is version {found}, but {release.version} was expected. "
             "Nothing was installed."
@@ -625,7 +628,7 @@ def prepare(
     script = work.parent / f"{TEMP_PREFIX}{pid}.cmd"
     _write_script(script, updater_script(pid=pid, src=app_dir, dst=install_dir, work=work, log=log))
     return StagedUpdate(
-        version=found or release.version,
+        version=found,
         script=script,
         app_dir=app_dir,
         install_dir=install_dir,
