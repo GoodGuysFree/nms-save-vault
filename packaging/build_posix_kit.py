@@ -203,7 +203,15 @@ MATURITY = {
 }
 
 
+#: Where the vault goes by default (core.platform.user_data_dir / "Vault").
+VAULT_PLACE = {
+    "linux": "~/.local/share/NMSSaveVault/Vault",
+    "macos": "~/Library/Application Support/NMSSaveVault/Vault",
+}
+
+
 def readme(target: Target, version: str) -> str:
+    vault_place = VAULT_PLACE[target.key]
     if target.bundle:
         start = (
             "  1. Extract this archive somewhere you can keep it (your home folder is fine).\n"
@@ -260,8 +268,10 @@ https://github.com/GoodGuysFree/nms-save-vault
   with whatever it saw last. It is not a substitute for the copy above.
 
 
-Python {PYTHON_VERSION} and Tk are bundled. Nothing is installed and nothing is
-written outside this folder unless you ask for it.
+Python {PYTHON_VERSION} and Tk are bundled, and nothing is installed. The app's
+settings stay in this folder. Your backups do NOT: they are in your vault, a folder
+of its own ({vault_place} unless you choose another). Moving or deleting
+this folder leaves the vault where it is.
 
 Getting started
 ---------------
@@ -288,7 +298,7 @@ Run this and send us what it prints:
 This kit is UNTESTED on {target.key}. Please report anything that goes wrong at
 https://github.com/GoodGuysFree/nms-save-vault/issues -- including the output above.
 
-Licence: GPL-3.0-or-later. Bundled Python is the PSF licence.
+Licence: GPL-3.0-or-later; its full text is in LICENSE.txt. Bundled Python is the PSF licence.
 """
 
 
@@ -356,6 +366,8 @@ def build(target: Target) -> Path:
 
         add_bytes(tar, f"{KIT_NAME}/README.txt", readme(target, version).encode("utf-8"))
         add_bytes(tar, f"{KIT_NAME}/CHANGELOG.md", (ROOT / "CHANGELOG.md").read_bytes())
+        # The app's own license, GPL-3.0, travels with every copy of it.
+        add_bytes(tar, f"{KIT_NAME}/LICENSE.txt", (ROOT / "LICENSE").read_bytes())
 
         if target.bundle:
             contents = f"{KIT_NAME}/{APP_BUNDLE}/Contents"

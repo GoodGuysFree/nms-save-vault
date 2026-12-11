@@ -13,10 +13,14 @@ Run it
 2. Open the  NMSSaveVault  folder.
 3. Double-click  NMSSaveVault.exe
 
-That is all there is to it. No Python, no installation, no administrator rights,
-nothing written outside the folder. The app's config (state.json, accounts.ini) is saved next
-to the program, so the folder is self-contained: move it, copy it to a USB
-stick, or delete it when you are done with it.
+That is all there is to it. No Python, no installation, no administrator rights.
+The app's settings (state.json, accounts.ini) are saved next to the program.
+
+Your backups are NOT in this folder. They are in your vault, a folder of its own:
+by default _SaveVault beside your save folders (%APPDATA%\HelloGames\NMS\_SaveVault),
+or the one you chose in File > Choose vault folder. Moving, copying or deleting the
+program folder leaves the vault where it is - copy the vault itself to keep your
+backups somewhere else.
 
 What's in this zip
 ------------------
@@ -70,6 +74,7 @@ nmsvault-cli.exe, in the same folder, is the command-line version of the same to
 
 Source & license
 ----------------
-GPL-3.0. Source: https://github.com/GoodGuysFree/nms-save-vault
+GPL-3.0; its full text is in LICENSE.txt inside the NMSSaveVault folder.
+Source: https://github.com/GoodGuysFree/nms-save-vault
 The bundled Python runtime is distributed under the PSF License; its full text is
 in PYTHON_LICENSE.txt inside the NMSSaveVault folder.
