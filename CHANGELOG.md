@@ -7,6 +7,10 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- NMS Savecraft can tell whether NMS Save Vault is set up on this machine.
+  It says the Vault was not told of a change only when there is a Vault to tell. First
+  released as core 0.7.3.1.
+
 ## 0.7.3 - 2026-12-11
 
 - One NMS Save Vault window at a time.
