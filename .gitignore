@@ -41,3 +41,6 @@ htmlcov/
 # local tool and editor files, never part of the project
 .kilo/
 *.code-workspace
+
+# private agent instructions for this machine, never part of the project
+CLAUDE.local.md
