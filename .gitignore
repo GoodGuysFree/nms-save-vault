@@ -44,3 +44,6 @@ htmlcov/
 
 # private agent instructions for this machine, never part of the project
 CLAUDE.local.md
+
+# secrets (an API token): never part of the project
+.env
