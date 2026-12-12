@@ -125,8 +125,8 @@ __all__ = [
     # who is writing (every vault record names its app)
     "VAULT", "AppIdentity", "app_of", "current", "is_stamp", "set_app",
     # where things are, whether the game runs, and whether another app changed the vault
-    "create_vault", "default_vault_dir", "game_running", "live_save_dirs", "vault_dir",
-    "writes_open",
+    "create_vault", "default_vault_dir", "game_running", "live_save_dirs", "vault_app_found",
+    "vault_dir", "writes_open",
     # the user's own copies: a full backup of the live folders into the vault, a zip outside it
     "LiveBackup", "LiveZip", "LiveZipError", "back_up_live", "zip_live_folders",
     # the asset storage in the vault (an app's parked items, one file each) and its dated copies
@@ -198,6 +198,24 @@ def vault_dir() -> Path:
     even when it cannot be found now (a drive not connected: then nothing is written until it
     is back, never into another vault) - else :func:`default_vault_dir`."""
     return state.chosen_vault() or default_vault_dir()
+
+
+def vault_app_found() -> bool:
+    """Whether NMS Save Vault is set up on this machine: the pointer it writes whenever it
+    saves its settings, or a ``state.json`` of its own (one with its ``sources``), where an app
+    sharing the vault looks for them. False when neither is there: NMS Save Vault has never run
+    here (or its settings were removed), so it cannot be told of a change. Never raises."""
+    for path in state.state_candidates():
+        try:
+            if not path.is_file():
+                continue
+            if path.name == state.POINTER:
+                return True
+            if "sources" in state._read_json(path):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def default_vault_dir() -> Path:
