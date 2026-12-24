@@ -7,14 +7,17 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+## 0.7.4 - 2026-12-24
+
 - A backup is restored into the folder it came from.
   Restoring a whole backup now always writes into the save folder it was taken of, whichever
   folder is selected: a GOG backup goes to GOG, a Steam one to its Steam account, an Xbox one
   to Xbox. Before, it went into the selected folder: a GOG backup restored with Steam selected
   replaced the Steam saves (they were kept in the vault first, so nothing was lost).
-- The progress bar of a whole-folder restore moves as the restore runs.
-- NMS Savecraft can tell whether NMS Save Vault is set up on this machine.
-  It says the Vault was not told of a change only when there is a Vault to tell. First
+- The whole-folder restore's progress bar moves.
+  It shows the restore's steps as they run, instead of standing still until the end.
+- Savecraft can tell whether the Vault is set up here.
+  NMS Savecraft says the Vault was not told of a change only when there is a Vault to tell. First
   released as core 0.7.3.1.
 
 ## 0.7.3 - 2026-12-11
