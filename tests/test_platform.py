@@ -127,17 +127,26 @@ def test_windows_without_appdata_has_no_root(tmp_path):
 # --- macOS --------------------------------------------------------------------
 
 
-def test_macos_finds_the_plain_root_and_a_sandbox_container(tmp_path):
+def test_macos_looks_in_a_known_container_only_and_never_lists_the_others(tmp_path,
+                                                                          monkeypatch):
+    """A Mac tester, 2026-12-24: listing ~/Library/Containers made macOS warn about reaching
+    into other apps' data, and took seconds. Only a named App Store container is looked at."""
     plain = tmp_path / "Library" / "Application Support" / "HelloGames" / "NMS"
     make_save_dir(plain / "st_1")
     container = tmp_path.joinpath(
-        "Library", "Containers", "com.hellogames.nomanssky",
+        "Library", "Containers", "com.example.nms",
         "Data", "Library", "Application Support", "HelloGames", "NMS",
     )
     make_save_dir(container / "st_1")
 
+    def no_listing(self, *a, **k):
+        raise AssertionError("~/Library/Containers must never be listed")
+    monkeypatch.setattr(type(tmp_path), "glob", no_listing)
+    monkeypatch.setattr(type(tmp_path), "iterdir", no_listing)
     h = host(MACOS, tmp_path)
     assert host_platform.primary_nms_root(h) == plain
+    assert host_platform.nms_roots(h) == [plain]                   # no bundle id known yet
+    monkeypatch.setattr(host_platform, "MACOS_APP_STORE_BUNDLE_IDS", ("com.example.nms",))
     assert host_platform.nms_roots(h) == [plain, container]
 
 

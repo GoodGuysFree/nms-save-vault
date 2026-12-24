@@ -162,8 +162,9 @@ def primary_nms_root(host: Host | None = None) -> Path | None:
 def nms_roots(host: Host | None = None) -> list[Path]:
     """Every NMS save root that actually exists on this machine (D1).
 
-    Zero or one on Windows; on macOS also any sandboxed App Store container; zero or more
-    on Linux, one per Steam library that has a Proton prefix for the game.
+    Zero or one on Windows; on macOS also the App Store build's own container, once its
+    bundle id is known (:data:`MACOS_APP_STORE_BUNDLE_IDS`); zero or more on Linux, one per
+    Steam library that has a Proton prefix for the game.
     """
     host = host or Host.current()
     if host.system == LINUX:
@@ -175,20 +176,21 @@ def nms_roots(host: Host | None = None) -> list[Path]:
     return _existing_dirs(candidates)
 
 
-def _macos_container_roots(host: Host) -> list[Path]:
-    """Save roots inside a sandboxed (App Store) app's container.
+#: The bundle ids of a Mac App Store build of the game, whose saves live in its own sandbox
+#: container. None is known yet; add one when a player with that build reads it.
+MACOS_APP_STORE_BUNDLE_IDS: tuple[str, ...] = ()
 
-    The bundle id is not known -- no App Store install has been inspected -- so this globs
-    rather than guessing one, and finds nothing on a Steam-only machine.
+
+def _macos_container_roots(host: Host) -> list[Path]:
+    """Save roots inside the App Store build's own container, one per known bundle id.
+
+    ~/Library/Containers is never listed: walking every app's sandbox made macOS warn that
+    the app "tried to access data from other apps", and took seconds each time (a Mac
+    tester's report, 2026-12-24). Only a named container is looked at.
     """
-    containers = host.home / "Library" / "Containers"
-    try:
-        matches = containers.glob(
-            str(Path("*", "Data", "Library", "Application Support", *NMS_SUBPATH))
-        )
-        return sorted(matches)
-    except OSError:
-        return []
+    return [host.home.joinpath("Library", "Containers", bundle_id, "Data", "Library",
+                               "Application Support", *NMS_SUBPATH)
+            for bundle_id in MACOS_APP_STORE_BUNDLE_IDS]
 
 
 # --- Linux: Steam libraries and Proton prefixes -------------------------------

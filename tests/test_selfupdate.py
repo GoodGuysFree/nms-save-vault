@@ -284,9 +284,11 @@ def staged(tmp_path, monkeypatch):
 
     monkeypatch.setattr(updates, "download", fake_download)
     monkeypatch.setattr(updates, "verify_signature", lambda exe: None)
+    import hashlib
     release = updates.Release(
         "9.9.9", "https://github.com/o/r/releases/9",
         asset_url="https://github.com/o/r/releases/download/v9.9.9/a.zip",
+        asset_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
     )
     return release, install, tmp_path / "work"
 
@@ -315,6 +317,7 @@ def test_a_download_that_is_not_the_promised_version_is_refused(staged, monkeypa
     wrong = updates.Release(
         "8.8.8", "https://github.com/o/r/releases/8",
         asset_url="https://github.com/o/r/releases/download/v8.8.8/a.zip",
+        asset_sha256=release.asset_sha256,           # the file is what GitHub lists
     )
     with pytest.raises(updates.UpdateInstallError, match="says it is version 9.9.9"):
         updates.prepare(wrong, install, workdir=work, pid=4242)
@@ -328,6 +331,7 @@ def test_a_download_with_no_app_in_it_is_refused(staged, monkeypatch, tmp_path):
         z.writestr(f"{updates.APP_FOLDER}/{updates.LAUNCHER}", "MZ fake")
     monkeypatch.setattr(updates, "download", lambda url, dest, progress=None, timeout=None:
                         Path(dest).write_bytes(hollow.read_bytes()) and Path(dest))
+    monkeypatch.setattr(updates, "_check_digest", lambda path, release: None)  # as GitHub lists
     with pytest.raises(updates.UpdateInstallError, match="holds no NMS Save Vault program"):
         updates.prepare(release, install, workdir=work, pid=4242)
 
@@ -544,3 +548,23 @@ def test_the_window_title_carries_the_version(gui_app):
     from nms_save_vault import __version__
 
     assert __version__ in gui_app.title()
+
+
+def test_a_download_that_is_not_the_file_github_lists_is_refused(staged):
+    """2026-12-24: the launcher's signature alone vouched for the zip; now its SHA-256 must
+    be the digest GitHub lists for the asset, before anything is unpacked."""
+    import dataclasses
+    release, install, work = staged
+    other = dataclasses.replace(release, asset_sha256="0" * 64)
+    with pytest.raises(updates.UpdateInstallError, match="does not match the checksum"):
+        updates.prepare(other, install, workdir=work, pid=4242)
+    assert not (work / "unpacked").exists()
+    none = dataclasses.replace(release, asset_sha256="")
+    with pytest.raises(updates.UpdateInstallError, match="did not give the download's checksum"):
+        updates.prepare(none, install, workdir=work, pid=4242)
+
+
+def test_the_asset_digest_is_read_from_github():
+    payload = {"assets": [{"name": "NMSSaveVault-Setup-v9.zip", "size": 3, "digest": "sha256:" + "AB" * 32,
+                           "browser_download_url": "https://github.com/o/r/releases/download/v9/a.zip"}]}
+    assert updates._pick_asset(payload)[3] == "ab" * 32

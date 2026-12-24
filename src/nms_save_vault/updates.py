@@ -19,6 +19,7 @@ no ``_runtime`` layout to replace, and :func:`portable_root` returns ``None``.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -92,6 +93,9 @@ class Release:
     asset_url: str = ""
     asset_name: str = ""
     asset_size: int = 0
+    #: The zip's SHA-256 as GitHub lists it ("sha256:<hex>" in the API, kept as the hex).
+    #: The download is refused unless it matches.
+    asset_sha256: str = ""
 
     @property
     def has_asset(self) -> bool:
@@ -201,14 +205,17 @@ class _TrustedRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _pick_asset(payload: dict) -> tuple[str, str, int]:
-    """The installer zip attached to a release: ``(url, name, size)``, or blanks."""
+def _pick_asset(payload: dict) -> tuple[str, str, int, str]:
+    """The installer zip attached to a release: ``(url, name, size, sha256)``, or blanks.
+    ``sha256`` is the hex of GitHub's ``digest`` ("sha256:<hex>"), "" when it lists none."""
     for asset in payload.get("assets") or ():
         name = asset.get("name") or ""
         url = asset.get("browser_download_url") or ""
         if name.lower().endswith(".zip") and is_trusted_url(url):
-            return url, name, int(asset.get("size") or 0)
-    return "", "", 0
+            digest = str(asset.get("digest") or "")
+            sha = digest[7:].lower() if digest.lower().startswith("sha256:") else ""
+            return url, name, int(asset.get("size") or 0), sha
+    return "", "", 0, ""
 
 
 def fetch_latest(url: str = API_LATEST, timeout: int = TIMEOUT_SECONDS) -> Release:
@@ -230,7 +237,7 @@ def fetch_latest(url: str = API_LATEST, timeout: int = TIMEOUT_SECONDS) -> Relea
     tag = payload.get("tag_name") or payload.get("name") or ""
     if not tag:
         raise UpdateCheckError("GitHub returned a release with no version tag")
-    asset_url, asset_name, asset_size = _pick_asset(payload)
+    asset_url, asset_name, asset_size, asset_sha256 = _pick_asset(payload)
     return Release(
         version=tag.lstrip("vV"),
         page_url=payload.get("html_url") or RELEASES_PAGE,
@@ -238,6 +245,7 @@ def fetch_latest(url: str = API_LATEST, timeout: int = TIMEOUT_SECONDS) -> Relea
         asset_url=asset_url,
         asset_name=asset_name,
         asset_size=asset_size,
+        asset_sha256=asset_sha256,
     )
 
 
@@ -616,6 +624,7 @@ def prepare(
     work.mkdir(parents=True, exist_ok=True)
 
     zip_path = download(release.asset_url, work / "release.zip", progress=progress)
+    _check_digest(zip_path, release)              # before anything is unpacked
     app_dir = unpack(zip_path, work / "unpacked")
 
     found = staged_version(app_dir)
@@ -639,6 +648,28 @@ def prepare(
         install_dir=install_dir,
         log=log,
     )
+
+
+def _check_digest(zip_path: Path, release: Release) -> None:
+    """The download is the file GitHub lists: its SHA-256 equals the release asset's digest.
+    No digest to compare with, or a different one, is refused (a Mac tester's report and NMS
+    Savecraft's updater, 2026-12-24: the launcher's signature alone vouched for the zip)."""
+    want = (release.asset_sha256 or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", want):
+        raise UpdateInstallError("GitHub did not give the download's checksum, so it cannot be "
+                                 "checked. Nothing was installed.")
+    if _sha256_file(zip_path) != want:
+        zip_path.unlink(missing_ok=True)
+        raise UpdateInstallError("the download does not match the checksum GitHub lists for "
+                                 "it. Nothing was installed.")
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def _same_version(a: str, b: str) -> bool:
