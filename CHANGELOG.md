@@ -7,6 +7,14 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- On a Mac, no more warning about other apps' data.
+  Looking for the game's saves, the app searched inside every Mac app's private folder: macOS
+  warned that it "tried to access data from other apps", and each search took seconds. It now
+  looks only where No Man's Sky keeps its saves. First released as core 0.7.4.1.
+- An update is checked against GitHub's checksum.
+  Install update now refuses a download whose SHA-256 is not the one GitHub lists for it, before
+  anything is unpacked.
+
 ## 0.7.4 - 2026-12-24
 
 - A backup is restored into the folder it came from.
