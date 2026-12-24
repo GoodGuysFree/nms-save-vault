@@ -49,17 +49,18 @@ platform-shaped.
   what the operating system shows them - and keep that as small as the job allows. The apps
   touch only their own files, the vault and the game's known save locations, by exact path,
   and each write goes only where it belongs (a backup back into its own folder, never the one
-  that happens to be selected). Reaching into what belongs to another program or to the
-  user's private data has the largest blast radius of all: never list, scan, glob or open
-  another app's folder or sandbox (macOS `~/Library/Containers`, `Group Containers`), other
-  apps' settings or documents, the keychain or credential stores, the registry beyond the
-  game's and Steam's own keys, and never search a folder of other programs to find ours.
-  Anything that makes the operating system warn or ask the user (macOS "tried to access data
-  from other apps" and other privacy prompts, a firewall, UAC or SmartScreen prompt, an
-  antivirus alert) is a defect, even when nothing is read. If a feature truly needs more
-  reach, stop and ask GGF first; it then needs the user's informed consent in the app. Judge
-  every change by what it looks like to the user (GGF 2026-12-24, after a Mac tester saw that
-  warning: "a big no no", and after a GOG backup was restored into a Steam folder).
+  that happens to be selected). It is not a "never touch" rule, but reaching into what
+  belongs to another program or to the user's private data has the largest blast radius of
+  all - another app's folder or sandbox (macOS `~/Library/Containers`, `Group Containers`),
+  other apps' settings or documents, the keychain or credential stores, the registry beyond
+  the game's and Steam's own keys - so weigh it, use exact paths, and never scan a folder of
+  other programs to find ours. Anything that makes the operating system warn or ask the user
+  (macOS "tried to access data from other apps" and other privacy prompts, a firewall, UAC or
+  SmartScreen prompt, an antivirus alert) is a defect, even when nothing is read. A feature
+  that needs a wider reach asks GGF first, and then the user, in the app, before it runs.
+  Judge every change by what it looks like to the user (GGF 2026-12-24: "It's not a 'never
+  touch', but we need to be mindful of the 'blast radius' of what we do"; a Mac tester's
+  warning was "a big no no", and a GOG backup went into a Steam folder the same day).
 
 ## General Principles
 
