@@ -2971,6 +2971,9 @@ class App(tk.Tk):
         entry = sel["entry"]
         slots = [s.slot for s in entry.occupied_slots]
         with_account = False
+        live_dir = self._own_folder(entry)
+        if live_dir is None:
+            return
         if _extract_slot_number(entry) is not None:
             # An extract is one slot lifted aside, not a whole folder: it goes back where
             # it came from, and nothing else in the live folder is touched.
@@ -2984,7 +2987,6 @@ class App(tk.Tk):
         else:
             self.open_panic_restore(entry)      # the whole-folder restore is the panic restore
             return
-        live_dir = self.live_dir
         self._run(
             lambda force: ops.restore_entry(
                 self.vault, entry, live_dir, allow_game_running=force, restore_accountdata=with_account
@@ -2993,12 +2995,36 @@ class App(tk.Tk):
             message="Restoring - please wait...",
         )
 
+    def _own_folder(self, entry) -> Path | None:
+        """The live folder ``entry`` was taken of, whichever folder is selected (GGF
+        2026-12-24: a GOG backup goes back to GOG, an Xbox one to Xbox); None, and said, when
+        it is not one of the live folders. A backup naming no folder (an old one) goes to the
+        selected folder, which the core checks again."""
+        from .core.liveops.panic import account_key_in
+
+        if not account_key_in(getattr(entry, "source", "")):
+            return Path(self.live_dir)       # names no account: the core checks the game
+        folder = classic.own_live_dir(entry, [self.live_dir, *self._live_paths()])
+        if folder is None:
+            _showerror("Restore", aliases.redact(
+                f"'{entry.label or entry.id}' was taken of the save folder "
+                f"{entry.source}, which is not one of your live folders now. A backup is "
+                "restored only into the folder it was taken of. Nothing was changed."))
+        return folder
+
     def open_panic_restore(self, entry=None) -> PanicDialog | None:
-        """The whole-folder restore dialog (D5 4.3) for the active live folder, with ``entry``
-        (a backup or snapshot) pre-picked; the dialog names the folder it writes into."""
+        """The whole-folder restore dialog (D5 4.3), with ``entry`` (a backup or snapshot)
+        pre-picked: it writes into the folder ``entry`` was taken of, whichever is selected;
+        without one, into the active live folder. The dialog names the folder it writes into."""
         if not self._require_live():
             return None
-        vault, live_dir = self.vault, Path(self.live_dir)
+        if entry is not None:
+            own = self._own_folder(entry)
+            if own is None:
+                return None
+            vault, live_dir = self.vault, own
+        else:
+            vault, live_dir = self.vault, Path(self.live_dir)
         snapshot = None if entry is None else (entry.id, aliases.scrub(
             f"{entry.label or entry.id}  ({entry.kind}, {entry.created})"))
 

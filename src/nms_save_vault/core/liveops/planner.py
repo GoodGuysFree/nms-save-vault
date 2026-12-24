@@ -157,6 +157,9 @@ TEXTS = {
     "SNAPSHOT_NOT_THIS_FOLDER": ("block", "That snapshot was not taken of this folder. "
                                  "Nothing was changed."),
     "SNAPSHOT_EMPTY": ("block", "That snapshot holds no saves. Nothing was changed."),
+    "BACKUP_OTHER_FOLDER": ("block", "That backup was taken of another save folder (another "
+                            "platform or account). A backup is restored only into the folder it "
+                            "was taken of. Nothing was changed."),
     "FOREIGN_ACCOUNT": ("block", "That backup was taken from another Xbox account. Restoring "
                         "it would write that account's save index into this one. "
                         "Nothing was changed."),

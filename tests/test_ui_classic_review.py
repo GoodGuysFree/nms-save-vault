@@ -5,6 +5,8 @@ never rolls back other slots silently; redaction; plan jobs go ahead of scans in
 Tmp vaults and synthetic folders only."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import shutil
 import threading
 import time
@@ -307,16 +309,19 @@ def test_per_slot_undo_after_a_whole_folder_restore_asks_and_never_rolls_back_si
 
 def test_the_restore_dialog_redacts_account_ids_in_its_choices(gui_app, world, monkeypatch,
                                                               tmp_path):
+    account = world.live.name                 # a copy of the live account: restored into it
+    digits = account.removeprefix("st_")
     amap = aliases.AliasMap()
-    amap.set("st_76561198012345678", "Alice")
+    amap.set(account, "Alice")
     monkeypatch.setattr(aliases, "_active", amap)
-    copy = tmp_path / "found" / "st_76561198012345678 - Copy"
+    copy = tmp_path / "found" / f"{account} - Copy"
     steam_save(copy, 1, 0, "Main", 7200, IDENT, 1_790_000_000, extra="copy")
     entry = ops.import_backup(world.vault, copy, label=copy.name, copy_into_vault=False)
     d = _dialog(gui_app, entry)
     _wait(gui_app, lambda: d.choices)
-    assert not any("76561198012345678" in v for v in d.combo.cget("values"))
-    assert not any("76561198012345678" in k for k in d.choices)
+    assert Path(d.live_dir) == Path(world.live)
+    assert not any(digits in v for v in d.combo.cget("values"))
+    assert not any(digits in k for k in d.choices)
     d.destroy()
 
 

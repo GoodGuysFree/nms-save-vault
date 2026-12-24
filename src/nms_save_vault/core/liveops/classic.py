@@ -128,10 +128,13 @@ def promote(vault: Vault, live_dir: Path, slot: int, member: int,
 def restore_full(vault: Vault, entry, live_dir: Path, mirror: bool = True,
                  allow_game_running: bool = False, *, undo_of: str | None = None,
                  restore_accountdata: bool = False,
-                 expected_fingerprint: str | None = None) -> ops.OpResult:
+                 expected_fingerprint: str | None = None,
+                 progress=None) -> ops.OpResult:
     """Put a whole backup or snapshot back: the panic restore (D5 4.3). ``mirror`` is kept
     for today's callers: nothing is ever deleted, so slots the backup does not hold are
-    always left alone."""
+    always left alone. ``progress`` gets the write's :class:`Progress` as it goes (on the
+    caller's thread). A backup goes only into the folder it was taken of
+    (:func:`own_live_dir` finds that one)."""
     from ..store import classic as store_classic
     from . import panic
 
@@ -175,19 +178,39 @@ def restore_full(vault: Vault, entry, live_dir: Path, mirror: bool = True,
         follow = _prepare_xbox_follow(ctx, live_dir, ref, entry.id)
     with account_ops.following(follow):
         result = _restore_and_follow(ctx, plan, op, allow_game_running, entry, live_dir, ref,
-                                     restore_accountdata, follow, notes)
+                                     restore_accountdata, follow, notes, progress)
     return result
+
+
+def own_live_dir(entry, live_dirs) -> Path | None:
+    """The live folder of ``live_dirs`` that ``entry`` (a backup, snapshot or extract) was
+    taken of: the same platform and the same folder name (``st_<id>``, GOG's ``DefaultUser``,
+    an Xbox account). None when it is not one of them (GGF 2026-12-24: a backup is restored
+    into its own folder, whichever folder is selected)."""
+    from .panic import account_key_in
+
+    key = account_key_in(getattr(entry, "source", ""))
+    platform = getattr(entry, "platform", "") or ""
+    if not key:
+        return None
+    for folder in live_dirs:
+        folder = Path(folder)
+        if account_key_in(folder.name) == key and (
+                not platform or savedir.platform_of(folder) == platform):
+            return folder
+    return None
 
 
 def _restore_and_follow(ctx: OpContext, plan, op: str, allow_game_running: bool, entry,
                         live_dir: Path, ref: LiveRef, restore_accountdata: bool,
-                        follow: str | None, notes: list[str]) -> ops.OpResult:
+                        follow: str | None, notes: list[str], progress=None) -> ops.OpResult:
     """:func:`restore_full` from its slots on: the restore, then the account data it leads."""
     from . import account as account_ops
     from . import panic
     try:
         result = _run(ctx, plan, op, allow_game_running, f"restored {entry.id}",
-                      asked={"ACCOUNTDATA_ROLLBACK"} if restore_accountdata else set())
+                      asked={"ACCOUNTDATA_ROLLBACK"} if restore_accountdata else set(),
+                      progress=progress)
     except Exception:
         if follow is not None:
             account_ops.end_quietly(ctx, follow, "restore_failed")
@@ -698,7 +721,8 @@ def folder_pair(folder: Path, slot: int) -> PairSource:
 
 
 def _run(ctx: OpContext, plan: PlacePlan, op: str, allow_game_running: bool,
-         detail: str, asked: set[str] | frozenset[str] = frozenset()) -> ops.OpResult:
+         detail: str, asked: set[str] | frozenset[str] = frozenset(),
+         progress=None) -> ops.OpResult:
     """Execute ``plan`` for a caller that cannot answer confirmations: it confirms what the
     plan asks, except that an unknown game state needs ``allow_game_running``. The plan's
     warnings are passed on afterwards, except those in ``asked``: the caller asked for that
@@ -710,7 +734,7 @@ def _run(ctx: OpContext, plan: PlacePlan, op: str, allow_game_running: bool,
     confirmed: Iterable[str] = {c for c in plan.confirmations
                                 if c != "GAME_STATE_UNKNOWN" or allow_game_running}
     try:
-        outcome = execute(ctx, plan, confirmed)
+        outcome = execute(ctx, plan, confirmed, progress)
     except LiveOpError as exc:
         raise ops.OperationError(str(exc)) from exc
     if outcome.status == "stale" and outcome.replan is not None:

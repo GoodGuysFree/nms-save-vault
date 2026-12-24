@@ -55,7 +55,7 @@ def _plan_job(open_context, snapshot_id: str, accountdata: bool, vault=None, liv
 
 
 def _restore_job(vault, live_dir, snapshot_id: str, accountdata: bool, confirmed=frozenset(),
-                 fingerprint: str | None = None):
+                 fingerprint: str | None = None, progress=None):
     """The whole-folder restore exactly as before U19 (``classic.restore_full``): a damaged
     Xbox index is repaired from the backup first, a Steam folder with no account data gets the
     backup's, a missing Xbox AccountData record is filled in, and a kept account is said so."""
@@ -67,7 +67,8 @@ def _restore_job(vault, live_dir, snapshot_id: str, accountdata: bool, confirmed
             # An unknown game state is the owner's to confirm (the plan asks); then it is allowed.
             result = classic.restore_full(
                 vault, entry, live_dir, True, "GAME_STATE_UNKNOWN" in confirmed,
-                restore_accountdata=accountdata, expected_fingerprint=fingerprint)
+                restore_accountdata=accountdata, expected_fingerprint=fingerprint,
+                progress=progress)    # the dialog's bar moves with the write (GGF 2026-12-24)
         except (ops.OperationError, OSError) as exc:
             return OpOutcome(None, "refused", str(exc), (), None, "n/a", str(exc))
         notes = tuple(Warning("RESTORE_NOTE", "info", str(aliases.scrub(w)), {})
@@ -203,8 +204,10 @@ class PanicDialog(PlanDialog):
 
     def _make_job(self, confirmed, note):
         fingerprint = self.plan.fingerprint if isinstance(self.plan, PlacePlan) else None
+        box = self._box                    # worker -> Tk: plain data only
         return _restore_job(self.vault, self.live_dir, self.snapshot_id or "",
-                            self.account_var.get(), frozenset(confirmed), fingerprint)
+                            self.account_var.get(), frozenset(confirmed), fingerprint,
+                            lambda p: setattr(box, "progress", p))
 
 
 class _RepairPlan:

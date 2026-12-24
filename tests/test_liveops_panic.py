@@ -353,3 +353,16 @@ def test_a_restore_killed_before_it_wrote_is_said_too(world):
     assert pending_recovery(world.ctx) == []
     (said,) = take_settled(world.ctx)
     assert "Nothing was changed" in said
+
+
+def test_a_gog_backup_is_never_restored_into_a_steam_folder(tmp_path):
+    """GGF 2026-12-24: a GOG backup restored with Steam selected went into the Steam folder
+    (GOG's folder is a Steam-platform folder too). A backup of another game's saves is
+    refused; another Steam account's stays allowed (P7)."""
+    world = steam_world(tmp_path, other_name="DefaultUser")      # the other folder is GOG's
+    before = tree_hash(world.live)
+    plan = plan_panic_restore(world.ctx, LIVE, world.backup_id)  # GOG's backup into Steam
+    assert [w.code for w in plan.blocked] == ["BACKUP_OTHER_FOLDER"]
+    assert not plan_panic_restore(world.ctx, LiveRef("steam", "DefaultUser"),
+                                  world.backup_id).blocked
+    assert tree_hash(world.live) == before

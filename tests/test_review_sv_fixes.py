@@ -127,3 +127,53 @@ def test_a_burst_of_index_results_redraws_the_table_at_most_every_few_seconds(mo
     clock[0] = 103.5
     later[0]()
     assert redrawn == [100.0, 103.5]
+
+
+# --- a backup goes back where it came from (GGF 2026-12-24) ------------------------------------
+
+
+def test_own_live_dir_finds_the_folder_a_backup_was_taken_of(tmp_path):
+    from nms_save_vault.core.liveops import classic
+    steam, gog = tmp_path / "st_76561190000000001", tmp_path / "DefaultUser"
+    steam.mkdir()
+    gog.mkdir()
+    backup = types.SimpleNamespace(source="DefaultUser", platform="steam")
+    assert classic.own_live_dir(backup, [steam, gog]) == gog
+    assert classic.own_live_dir(backup, [steam]) is None
+    assert classic.own_live_dir(types.SimpleNamespace(source="", platform="steam"), [steam]) is None
+
+
+def test_the_whole_folder_restore_reports_its_progress(monkeypatch):
+    from nms_save_vault.core.liveops import Progress
+    from nms_save_vault.ui.organizer import panic as P
+    seen = []
+
+    def fake_restore(*a, progress=None, **k):
+        progress(Progress("writing", 1, 4))
+        return types.SimpleNamespace(op_id="op-1", detail="Restored.", warnings=[])
+
+    monkeypatch.setattr(P.store_classic, "find_entry", lambda vault, sid: object())
+    monkeypatch.setattr(P.classic, "restore_full", fake_restore)
+    job = P._restore_job(None, Path("x"), "snap", False, progress=seen.append)
+    assert job().status == "done" and [p.done for p in seen] == [1]
+
+
+def test_restore_whole_folder_writes_into_the_backup_s_own_folder(gui_app, monkeypatch, tmp_path):
+    """Steam selected, a GOG backup picked: the dialog writes into GOG's folder, no question."""
+    from nms_save_vault import gui
+    steam, gog = tmp_path / "st_76561190000000001", tmp_path / "DefaultUser"
+    steam.mkdir()
+    gog.mkdir()
+    made = []
+    monkeypatch.setattr(gui_app, "_require_live", lambda: True)
+    monkeypatch.setattr(gui_app, "_live_paths", lambda: [str(steam), str(gog)])
+    monkeypatch.setattr(gui_app, "live_dir", steam)
+    monkeypatch.setattr(gui, "PanicDialog", lambda *a, **k: made.append(k) or "dialog")
+    errors = []
+    monkeypatch.setattr(gui, "_showerror", lambda *a, **k: errors.append(a))
+    backup = types.SimpleNamespace(id="full-gog-1", source="DefaultUser", platform="steam",
+                                   label="Waking", kind="full", created="today")
+    assert gui_app.open_panic_restore(backup) == "dialog"
+    assert Path(made[0]["live_dir"]) == gog and errors == []
+    gone = types.SimpleNamespace(**{**vars(backup), "source": "st_76561190000000009"})
+    assert gui_app.open_panic_restore(gone) is None and errors      # not a live folder: said

@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import formats, msstore, safety, savedir
+from .. import formats, gameversion, msstore, safety, savedir
 from ..formats import MAX_SAVE_SLOTS
 from ..organizer.locator import Location
 from ..organizer.model import EntryRef, LiveRef, StoreRef
@@ -124,6 +125,10 @@ def plan_panic_restore(ctx: OpContext, account: LiveRef, snapshot_id: str | None
     entry = listing.get_vault_entry(ctx.vault, ctx.versions, snapshot_id, live_roots=[])
     if entry is None or entry.kind not in WHOLE_KINDS or entry.platform != account.platform:
         return _refusal(ctx, rt1, "panic_restore", warning("SNAPSHOT_NOT_THIS_FOLDER"), none)
+    if not same_game(entry.platform, entry.source, account):
+        # GOG's folder is a Steam-platform folder too: the platform alone let a GOG backup be
+        # restored over a Steam account (GGF 2026-12-24: a backup goes back where it came from)
+        return _refusal(ctx, rt1, "panic_restore", warning("BACKUP_OTHER_FOLDER"), none)
     foreign = account_mismatch(ctx, entry, account)
     if foreign is not None:
         return _refusal(ctx, rt1, "panic_restore", foreign, none)
@@ -276,6 +281,31 @@ def entry_pairs(ctx: OpContext, entry_id: str, account: LiveRef) -> dict[int, Pa
         if vids:
             out[slot] = PairSource(vids.get("A"), vids.get("B"), None, where)
     return out
+
+
+_ACCOUNT_KEY = re.compile(r"st_\d{17}|DefaultUser|[0-9A-F]{16}_[0-9A-F]{32}", re.IGNORECASE)
+
+
+def account_key_in(name: str | None) -> str:
+    """The account key a folder name holds (``st_<id>``, GOG's ``DefaultUser``, an Xbox
+    account), casefolded: an imported copy keeps it inside a longer name
+    (``st_<id> - Copy``). "" when there is none."""
+    found = _ACCOUNT_KEY.search(str(name or ""))
+    return found.group(0).casefold() if found else ""
+
+
+def same_game(platform: str, source: str | None, account: LiveRef) -> bool:
+    """Whether a backup taken of the folder ``source`` (its account key: ``st_<id>``, GOG's
+    ``DefaultUser``, an Xbox account) on ``platform`` is of the same game's saves as
+    ``account``'s folder: Steam, GOG or Xbox. Another Steam account's backup is (P7 keeps the
+    live account's own files); a GOG backup is not a Steam one. A backup that names no folder
+    (an old one) gives no verdict."""
+    key = account_key_in(source)
+    if not key:
+        return True
+    gog = formats.GOG_ACCOUNT_DIR.casefold()
+    theirs = gameversion.guard_for(platform, formats.GOG_ACCOUNT_DIR if key == gog else key)
+    return theirs == gameversion.guard_for(account.platform, account.account_key)
 
 
 def account_mismatch(ctx: OpContext, entry, account: LiveRef) -> Warning | None:
