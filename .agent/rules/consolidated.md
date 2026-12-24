@@ -44,18 +44,22 @@ platform-shaped.
   macOS test machine gets its own verified safety backup before any write path runs against
   it, exactly as Windows did.
 
-- **Touch only what is ours, and never look like snooping:** the apps read and write only
-  their own files, the vault, and the game's known save locations, found by their exact
-  paths. Never list, scan, glob or open anything that belongs to another program or to the
-  user's private data - another app's folder or sandbox (macOS `~/Library/Containers`,
-  `Group Containers`), other apps' settings, documents, photos, mail, the keychain or
-  credential stores, the registry beyond the game's and Steam's own keys - and never search a
-  whole folder of other programs to find ours. Anything that makes the operating system warn
-  or ask the user (macOS "tried to access data from other apps" and other privacy prompts, a
-  firewall, UAC or SmartScreen prompt, an antivirus alert) is a defect, even when nothing is
-  read. If a feature truly needs such access, stop and ask GGF first; it then needs the
-  user's informed consent in the app before it runs. Judge every change by what it looks
-  like to the user (GGF 2026-12-24, after a Mac tester saw that warning: "a big no no").
+- **Mind the blast radius:** before any change, ask what else it can reach beyond the job it
+  is for - on the user's machine, in their other programs, in their other save folders, in
+  what the operating system shows them - and keep that as small as the job allows. The apps
+  touch only their own files, the vault and the game's known save locations, by exact path,
+  and each write goes only where it belongs (a backup back into its own folder, never the one
+  that happens to be selected). Reaching into what belongs to another program or to the
+  user's private data has the largest blast radius of all: never list, scan, glob or open
+  another app's folder or sandbox (macOS `~/Library/Containers`, `Group Containers`), other
+  apps' settings or documents, the keychain or credential stores, the registry beyond the
+  game's and Steam's own keys, and never search a folder of other programs to find ours.
+  Anything that makes the operating system warn or ask the user (macOS "tried to access data
+  from other apps" and other privacy prompts, a firewall, UAC or SmartScreen prompt, an
+  antivirus alert) is a defect, even when nothing is read. If a feature truly needs more
+  reach, stop and ask GGF first; it then needs the user's informed consent in the app. Judge
+  every change by what it looks like to the user (GGF 2026-12-24, after a Mac tester saw that
+  warning: "a big no no", and after a GOG backup was restored into a Steam folder).
 
 ## General Principles
 
@@ -229,9 +233,10 @@ Before saying "done":
 - No secrets or user config/save files (`*.hg`, `state.json`, `vault/`) added, logged, or
   committed; runtime stayed standard-library only?
 - Nothing the privacy rules keep out (above) added to a commit, its message included?
-- Nothing the change does reaches outside our own files, the vault and the game's known
-  save paths, or could make the OS show a privacy, permission or security prompt to the
-  user (see "Touch only what is ours")?
+- Blast radius checked: nothing the change does reaches beyond its job - outside our own
+  files, the vault and the game's known save paths, into another folder than the one it is
+  for, or into anything that could make the OS warn or ask the user (see "Mind the blast
+  radius")?
 - `uv run pytest` passes and `git status` is clean with the commit made?
 
 ## Documentation
