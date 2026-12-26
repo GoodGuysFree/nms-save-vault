@@ -1414,3 +1414,35 @@ def test_a_journal_that_cannot_be_read_is_not_taken_for_none_open(world):
     journal.unlink(missing_ok=True)
     journal.mkdir()                                  # there, but it cannot be read as a file
     assert api.writes_open(world.vault_root) is True
+
+
+def test_held_changes_shown_from_their_parts_read_as_a_full_parse(world):
+    """NMS Savecraft 2026-12-26: a held change is shown without parsing the whole save again.
+    The changed parts, put into the root of the text before, read exactly as a full parse,
+    whether the batch was proven just now or proven before (by hash)."""
+    import json
+    from nms_save_vault.core import savepatch
+    text = api.save_text((world.live / "save.hg").read_bytes())
+    root = api.parse_text(text)
+    steps = api.Steps([[api.AddMember((), "Units", api.dumps(5))],
+                       [api.Replace(("Units",), api.dumps(7)),
+                        api.AddMember((), "Nanites", api.dumps(3))]])
+
+    def same(a, b):
+        return json.dumps(a, sort_keys=False) == json.dumps(b, sort_keys=False)
+    for fresh in (True, False):
+        if fresh:
+            savepatch.forget_proven()
+        new, parts = api.edit_text_parts(text, steps)
+        assert new == api.edit_text(text, steps)
+        shown = api.root_with_parts(root, parts)
+        assert same(shown, api.parse_text(new)) and shown is not root
+    assert K("Units") not in root                       # the root it started from is untouched
+    # a change deep inside: only that object is the part, and the rest of the root is shared
+    deep = api.Steps([[api.AddMember((), "Nanites", api.dumps_named({"Units": 1, "Amount": 2}))],
+                      [api.Replace(("Nanites", "Units"), api.dumps(9))]])
+    new, parts = api.edit_text_parts(text, deep)
+    assert parts[1][0] == ("Nanites",)
+    shown = api.root_with_parts(root, parts)
+    assert same(shown, api.parse_text(new)) and shown[K("Nanites")][K("Units")] == 9
+    assert api.edit_text_parts(text, []) == (text, ())

@@ -609,6 +609,50 @@ def _tree_order(edits: list[Edit]) -> list[Edit]:
     return sorted(edits, key=rank)
 
 
+def apply_with_part(body: bytes, edits: Iterable[Edit]) -> tuple[bytes, Where, Any]:
+    """:func:`apply`, and the part of the result the edits changed: ``(new, where, tree)``,
+    where ``tree`` is the value at ``where`` in the parsed ``new``. Everything outside that part
+    is byte-for-byte the original, so the original's parsed root with ``tree`` put at ``where``
+    (:func:`with_part`) reads exactly as the whole of ``new`` parsed would, at the cost of the
+    part only (NMS Savecraft's held changes, 2026-12-26). No edits: ``((), None)`` stands for
+    "nothing changed"."""
+    global _VIEW
+    edits = list(edits)
+    if not edits:
+        return body, (), None
+    try:
+        fixed = _fixed(body)
+        new, got = _apply(fixed, edits, want_part=True)
+        part = _part(edits)
+        if got is _NOT_PARSED:              # proven before, by hash: read the part now
+            try:
+                lo = _walk(new, part, {})
+                got = _loads(new[lo:_value_end(new, lo)], repair=True)
+            except (IndexError, ValueError, RecursionError):
+                raise PatchRefused("the edited save does not parse") from None
+        return new, part, got
+    finally:
+        _VIEW = None
+
+
+def with_part(root: Any, where: Where, tree: Any) -> Any:
+    """``root`` with the value at ``where`` (a part :func:`apply_with_part` gave) replaced by
+    ``tree``: the containers on the way are copied, the rest shared, ``root`` left as it is.
+    ``tree`` None with an empty ``where`` (no edits) leaves ``root``."""
+    if not where:
+        return root if tree is None else tree
+    top = copy.copy(root)
+    node = top
+    steps = list(where)
+    for step in steps[:-1]:
+        key = _k(step) if isinstance(step, str) else step
+        node[key] = copy.copy(node[key])
+        node = node[key]
+    last = steps[-1]
+    node[_k(last) if isinstance(last, str) else last] = tree
+    return top
+
+
 def apply(body: bytes, edits: Iterable[Edit]) -> bytes:
     """``body`` with every edit made, proven: the result parses, and reads as the original
     tree with exactly those edits made, member order and value types included. Each edit
@@ -647,7 +691,12 @@ def _proof_key(body: bytes, edits: list[Edit]) -> tuple[bytes, bytes]:
     return hashlib.sha256(body).digest(), hashlib.sha256(named).digest()
 
 
-def _apply(body: bytes, edits: list[Edit]) -> bytes:
+_NOT_PARSED = object()      # _apply's part when the batch was proven before (by hash only)
+
+
+def _apply(body: bytes, edits: list[Edit], *, want_part: bool = False):
+    """The edited body, proven; with ``want_part`` also the parsed changed part (or
+    :data:`_NOT_PARSED` when the batch was proven before and nothing was parsed)."""
     cache: dict = {}
     removes = [e for e in edits if isinstance(e, Remove)]
     try:
@@ -672,7 +721,7 @@ def _apply(body: bytes, edits: list[Edit]) -> bytes:
     made = hashlib.sha256(new).digest()
     if _PROVEN.get(key) == made:            # these very bytes, proven before
         _PROVEN.move_to_end(key)
-        return new
+        return (new, _NOT_PARSED) if want_part else new
     # The proof, on the part the edits share (GGF 2026-11-17: "verifying only the changed
     # area"): every splice inside it, the bytes before and after it the same, and the part
     # reading as the original part with exactly these edits made.
@@ -710,4 +759,4 @@ def _apply(body: bytes, edits: list[Edit]) -> bytes:
     _PROVEN[key] = made
     while len(_PROVEN) > PROVEN_MAX:
         _PROVEN.popitem(last=False)
-    return new
+    return (new, got) if want_part else new

@@ -155,7 +155,7 @@ __all__ = [
     # an edit of a live save, and its undo
     "AddMember", "Insert", "Remove", "Replace", "dumps", "dumps_named",
     # changes an app holds before it writes them: shown first, then written as one
-    "Steps", "edit_text", "parse_text", "save_text",
+    "Steps", "edit_text", "edit_text_parts", "parse_text", "root_with_parts", "save_text",
     "ConfirmationRequired", "EditRefused", "LiveOpError", "PatchRefused", "TargetError",
     "Interrupted", "LiveSession", "Notice", "SEVERITIES", "WRITE_STATUSES", "WritePlan",
     "WriteResult", "open_live",
@@ -535,6 +535,31 @@ def edit_text(text: bytes, edits: Sequence[Replace | Remove | Insert | AddMember
     :func:`parse_text`, then writes them all as :class:`Steps`. Raises :class:`PatchRefused`
     (or ``TypeError`` for a step that is not a sequence of edits)."""
     return savepatch.apply_steps(text, savepatch.as_steps(edits))
+
+
+def edit_text_parts(text: bytes, edits: Sequence[Replace | Remove | Insert | AddMember] | Steps
+                    ) -> tuple[bytes, tuple]:
+    """:func:`edit_text`, and what each batch changed: ``(new_text, parts)``, one
+    ``(where, tree)`` per batch, in order. ``tree`` is the parsed value at ``where`` after that
+    batch; the rest of the text is byte-for-byte what it was. So
+    ``root_with_parts(parse_text(text), parts)`` reads exactly as ``parse_text(new_text)``, at
+    the cost of the changed parts only (an app holding changes shows each without parsing the
+    whole save again; NMS Savecraft, 2026-12-26). Raises as :func:`edit_text` does."""
+    parts = []
+    for batch in savepatch.as_steps(edits):
+        text, where, tree = savepatch.apply_with_part(text, batch)
+        if where or tree is not None:
+            parts.append((tuple(where), tree))
+    return text, tuple(parts)
+
+
+def root_with_parts(root: dict, parts: Sequence[tuple]) -> dict:
+    """``root`` (the parsed text :func:`edit_text_parts` started from) with each part it gave
+    put in place, in order: the parsed edited text. Containers on the way are copied, the rest
+    is shared; ``root`` itself is left as it is."""
+    for where, tree in parts:
+        root = savepatch.with_part(root, where, tree)
+    return root
 
 
 def parse_text(text: bytes) -> dict:

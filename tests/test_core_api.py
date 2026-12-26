@@ -133,6 +133,9 @@ PINNED = {
     "edit_text": ("function", "(text: 'bytes', edits: 'Sequence[Replace | Remove | Insert | "
                               "AddMember] | Steps') -> 'bytes'"),
     "parse_text": ("function", "(text: 'bytes') -> 'dict'"),
+    "edit_text_parts": ("function", "(text: 'bytes', edits: 'Sequence[Replace | Remove | Insert "
+                                    "| AddMember] | Steps') -> 'tuple[bytes, tuple]'"),  # after 0.7.4.1
+    "root_with_parts": ("function", "(root: 'dict', parts: 'Sequence[tuple]') -> 'dict'"),  # after 0.7.4.1
     "ConfirmationRequired": ("error", ("LiveOpError", "OperationError")),
     "EditRefused": ("error", ("ValueError", "Exception")),
     "LiveOpError": ("error", ("OperationError", "Exception")),
