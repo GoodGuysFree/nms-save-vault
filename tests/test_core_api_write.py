@@ -1446,3 +1446,30 @@ def test_held_changes_shown_from_their_parts_read_as_a_full_parse(world):
     shown = api.root_with_parts(root, parts)
     assert same(shown, api.parse_text(new)) and shown[K("Nanites")][K("Units")] == 9
     assert api.edit_text_parts(text, []) == (text, ())
+
+
+@pytest.mark.parametrize("kind", ["replace", "remove", "insert", "add_member", "root"])
+def test_each_kind_of_edit_shown_from_its_part_reads_as_a_full_parse(world, kind):
+    """Each edit kind, in a nested object or array and at the root, fresh and proven before."""
+    import json
+    from nms_save_vault.core import savepatch
+    text = api.save_text((world.live / "save.hg").read_bytes())
+    setup = [api.AddMember((), "Nanites", api.dumps_named({"Units": 1, "Amount": [1, 2, 3]}))]
+    base = api.edit_text(text, setup)
+    root = api.parse_text(base)
+    batch = {
+        "replace": [api.Replace(("Nanites", "Units"), api.dumps(9))],
+        "remove": [api.Remove(("Nanites", "Amount", 1))],
+        "insert": [api.Insert(("Nanites", "Amount"), 0, api.dumps(7))],
+        "add_member": [api.AddMember(("Nanites",), "Count", api.dumps(4))],
+        "root": [api.Replace(("Nanites",), api.dumps(5)), api.AddMember((), "Units", b"6")],
+    }[kind]
+    for fresh in (True, False):
+        if fresh:
+            savepatch.forget_proven()
+        new, parts = api.edit_text_parts(base, batch)
+        assert new == api.edit_text(base, batch)
+        (where, _tree), = parts
+        assert where == (() if kind == "root" else ("Nanites",) if kind in ("replace",
+                         "add_member") else ("Nanites", "Amount"))
+        assert json.dumps(api.root_with_parts(root, parts)) == json.dumps(api.parse_text(new))

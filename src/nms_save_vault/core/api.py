@@ -544,7 +544,10 @@ def edit_text_parts(text: bytes, edits: Sequence[Replace | Remove | Insert | Add
     batch; the rest of the text is byte-for-byte what it was. So
     ``root_with_parts(parse_text(text), parts)`` reads exactly as ``parse_text(new_text)``, at
     the cost of the changed parts only (an app holding changes shows each without parsing the
-    whole save again; NMS Savecraft, 2026-12-26). Raises as :func:`edit_text` does."""
+    whole save again; NMS Savecraft, 2026-12-26). ``where`` is a path of field names and array
+    indices, as in an edit; ``()`` means ``tree`` is the whole new root. A part is always
+    given, also for a batch proven before (then the part alone is parsed). An empty batch
+    changes nothing and gives no part. Raises as :func:`edit_text` does."""
     parts = []
     for batch in savepatch.as_steps(edits):
         text, where, tree = savepatch.apply_with_part(text, batch)
