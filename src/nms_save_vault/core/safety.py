@@ -138,8 +138,45 @@ def _posix_process_names() -> list[str]:
     if sys.platform.startswith("linux"):
         return _proc_process_names(PROC_ROOT)
     if sys.platform == "darwin":
-        return _ps_process_names()
+        try:
+            return _libproc_process_names()
+        except OSError:
+            return _ps_process_names()      # libproc not to be had: ps, as before
     raise OSError(errno.ENOSYS, "no game-process probe on this platform yet")
+
+
+#: The system library that lists processes on macOS (part of libSystem on every macOS).
+LIBPROC = "/usr/lib/libproc.dylib"
+_PROC_PIDPATHINFO_MAXSIZE = 4096
+
+
+def _libproc_process_names(lib=None) -> list[str]:
+    """Every process's executable name on macOS, asked of the system's process list
+    (``proc_listallpids`` and ``proc_pidpath``): no program is started and nothing is opened,
+    so nothing can make macOS prompt, and it takes milliseconds where ``ps`` took up to a second
+    (GGF 2026-12-29, a Mac tester's PR). A process whose path the system will not give (another
+    user's) is skipped. Names as :func:`_ps_process_names` makes them. Raises OSError when the
+    list cannot be had: cannot tell."""
+    import ctypes
+
+    if lib is None:
+        try:
+            lib = ctypes.CDLL(LIBPROC, use_errno=True)
+        except OSError as exc:
+            raise OSError(errno.ENOSYS, f"libproc could not be loaded: {exc}") from exc
+    count = lib.proc_listallpids(None, 0)
+    if count <= 0:
+        raise OSError(errno.EIO, "the process list could not be read")
+    pids = (ctypes.c_int * (count + 64))()
+    count = lib.proc_listallpids(pids, ctypes.sizeof(pids))
+    if count <= 0:
+        raise OSError(errno.EIO, "the process list could not be read")
+    paths = []
+    path = ctypes.create_string_buffer(_PROC_PIDPATHINFO_MAXSIZE)
+    for pid in pids[:count]:
+        if pid > 0 and lib.proc_pidpath(pid, path, _PROC_PIDPATHINFO_MAXSIZE) > 0:
+            paths.append(path.value.decode("utf-8", "replace"))
+    return _names_from_paths(paths, "the process list names no process")
 
 
 def _ps_process_names(run=None) -> list[str]:
@@ -157,15 +194,23 @@ def _ps_process_names(run=None) -> list[str]:
         raise OSError(errno.EIO, f"ps could not run: {exc}") from exc
     if done.returncode != 0:
         raise OSError(errno.EIO, f"ps failed ({done.returncode})")
+    return _names_from_paths(done.stdout.decode("utf-8", "replace").splitlines(),
+                             "ps lists no process")
+
+
+def _names_from_paths(paths, nothing: str) -> list[str]:
+    """The last part of each executable path; one inside the game's bundle
+    (:data:`NMS_MAC_BUNDLE`) is listed as the game's first name too. None at all raises
+    OSError(``nothing``): cannot tell."""
     names = []
-    for line in done.stdout.decode("utf-8", "replace").splitlines():
+    for line in paths:
         line = line.strip()
         if line:
             names.append(line.rsplit("/", 1)[-1])
             if NMS_MAC_BUNDLE.lower() in line.lower():
                 names.append(NMS_MAC_PROCESS_NAMES[0])
     if not names:
-        raise OSError(errno.ENOENT, "ps lists no process")
+        raise OSError(errno.ENOENT, nothing)
     return names
 
 

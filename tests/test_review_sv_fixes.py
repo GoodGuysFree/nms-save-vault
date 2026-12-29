@@ -177,3 +177,23 @@ def test_restore_whole_folder_writes_into_the_backup_s_own_folder(gui_app, monke
     assert Path(made[0]["live_dir"]) == gog and errors == []
     gone = types.SimpleNamespace(**{**vars(backup), "source": "st_76561190000000009"})
     assert gui_app.open_panic_restore(gone) is None and errors      # not a live folder: said
+
+
+def test_pump_returns_even_when_an_event_is_always_due(gui_app):
+    """A Mac tester, 2026-12-29: update() never returned while a timer was always due (one
+    redraw outlasting it). pump() handles events for a bounded time, then returns."""
+    import time
+    from nms_save_vault.ui import waiting
+    state = {"on": True, "ran": 0}
+
+    def always_due():
+        state["ran"] += 1
+        if state["on"]:
+            gui_app.after(0, always_due)
+    gui_app.after(0, always_due)
+    start = time.monotonic()
+    waiting.pump(gui_app, budget=0.05)
+    took = time.monotonic() - start
+    state["on"] = False
+    waiting.pump(gui_app)
+    assert took < 1.0 and state["ran"] > 0

@@ -123,6 +123,25 @@ def _toplevels(root: tk.Misc) -> list[tk.Misc]:
     return out
 
 
+#: The longest one :func:`pump` handles events for before the caller looks at its work again.
+PUMP_BUDGET_S = 0.05
+
+
+def pump(widget: tk.Misc, budget: float = PUMP_BUDGET_S) -> None:
+    """Handle the window's pending events for at most ``budget`` seconds, then return - in
+    place of ``update()`` in a loop that waits on a thread. On a Mac (Tk 8.6) one pass of
+    drawing a big window outlasts the 100 ms timers, so an event is always due and
+    ``update()`` never returns: a 3 s job waited 5 minutes (a Mac tester's report, 2026-12-29).
+    Raises TclError when the window is gone, as ``update()`` does."""
+    import _tkinter
+
+    flags = _tkinter.ALL_EVENTS | _tkinter.DONT_WAIT
+    end = time.monotonic() + budget
+    while time.monotonic() < end and widget.tk.dooneevent(flags):
+        pass
+    widget.winfo_exists()          # a window gone meanwhile raises TclError here
+
+
 class Indicator:
     """The arrow with the hourglass over ``root`` and every other window of the app while
     ``busy()`` says work away from the window is under way (looked at every :data:`POLL_MS`,

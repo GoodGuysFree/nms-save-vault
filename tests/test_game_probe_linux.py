@@ -154,3 +154,49 @@ def test_another_system_still_cannot_tell(monkeypatch):
     monkeypatch.setattr(safety.sys, "platform", "sunos5")
     monkeypatch.setattr(safety, "_process_names", safety._posix_process_names)
     assert safety.is_game_running() is None
+
+
+class _LibProc:
+    """The two libproc calls, as macOS answers them: ``paths`` by pid (None: not allowed)."""
+
+    def __init__(self, paths):
+        self.paths = paths
+
+    def proc_listallpids(self, buf, size):
+        if buf is None:
+            return len(self.paths)
+        for i, pid in enumerate(self.paths):
+            buf[i] = pid
+        return len(self.paths)
+
+    def proc_pidpath(self, pid, buf, size):
+        import ctypes
+        path = self.paths[pid]
+        if path is None:
+            return 0
+        raw = path.encode("utf-8")
+        ctypes.memmove(buf, raw, len(raw))
+        buf[len(raw)] = b"\0"
+        return len(raw)
+
+
+def test_macos_asks_the_process_list_and_starts_no_program(monkeypatch):
+    """GGF 2026-12-29 (a Mac tester's PR): ps took up to a second and started a program;
+    libproc lists the processes in-process. Another user's process (no path) is skipped."""
+    def no_ps(*a, **k):
+        raise AssertionError("no program may be started")
+    monkeypatch.setattr(safety, "_ps_process_names", no_ps)
+    lib = _LibProc({1: "/sbin/launchd", 7: None, 42: MAC_GAME})
+    assert "No Man's Sky" in safety._libproc_process_names(lib)
+    lib = _LibProc({1: "/sbin/launchd", 9: MAC_PROCESSES[1]})
+    names = safety._libproc_process_names(lib)
+    assert "No Man's Sky" not in names and "Finder" in names
+    with pytest.raises(OSError):
+        safety._libproc_process_names(_LibProc({}))
+
+
+def test_macos_falls_back_to_ps_when_libproc_cannot_be_had(monkeypatch):
+    ps = _Ps([*MAC_PROCESSES, MAC_GAME])
+    _on_mac(monkeypatch, ps)
+    monkeypatch.setattr(safety, "LIBPROC", "/no/such/libproc.dylib")
+    assert safety.is_game_running() is True and ps.asked

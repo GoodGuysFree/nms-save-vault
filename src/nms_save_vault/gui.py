@@ -1938,10 +1938,10 @@ class App(tk.Tk):
                         text=f"Downloading version {release.version} - "
                         f"{done / 1_048_576:.1f} MB"
                     )
-                self.update()
+                waiting.pump(self)          # never update(): it can loop forever on a Mac
                 time.sleep(0.05)
         except tk.TclError:
-            # self.update() runs the event loop reentrantly, so the window manager can
+            # pump() runs the event loop reentrantly, so the window manager can
             # close the app underneath this loop. Nothing has been installed at this
             # point; there is simply no longer a window to report to.
             return None
@@ -1975,7 +1975,7 @@ class App(tk.Tk):
         win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
         win.protocol("WM_DELETE_WINDOW", lambda: None)  # closing mid-download helps nobody
         win.grab_set()
-        win.update()
+        waiting.pump(win)            # shown; never update(), endless on a Mac
         return win, bar, label
 
     def _on_theme_changed(self, _event=None) -> None:
@@ -2864,7 +2864,7 @@ class App(tk.Tk):
         win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
         win.protocol("WM_DELETE_WINDOW", lambda: None)  # not closable mid-op
         win.grab_set()
-        win.update()
+        waiting.pump(win)            # shown; never update(), endless on a Mac
         return win
 
     def _run_worker(self, fn, force: bool, message: str) -> dict:
@@ -2887,7 +2887,7 @@ class App(tk.Tk):
             # the busy pointer over the main window too, not only the moving bar (GGF 2026-11-23)
             with waiting.wait_cursor(self):
                 while t.is_alive():
-                    self.update()  # keep the bar animating / window responsive
+                    waiting.pump(self)  # the bar animates; never update(), endless on a Mac
                     time.sleep(0.02)
         finally:
             self._classic_ops -= 1
