@@ -87,6 +87,25 @@ def fill(text: tk.Text, palette: dict) -> None:
 
 
 TEXT = """\
+## 0.7.5 - 2026-12-29
+
+- On a Mac, waiting for work no longer freezes.
+  While an operation or an update download ran, the window could keep redrawing without end
+  on a Mac, so a short job seemed to take minutes. Found by a Mac tester.
+- On a Mac, the game check is faster and starts nothing.
+  The app asks the system's own process list whether No Man's Sky runs, instead of starting
+  another program for it.
+- On a Mac, no more warning about other apps' data.
+  Looking for the game's saves, the app searched inside every Mac app's private folder: macOS
+  warned that it "tried to access data from other apps", and each search took seconds. It now
+  looks only where No Man's Sky keeps its saves. First released as core 0.7.4.1.
+- NMS Savecraft shows a held change faster.
+  It no longer reads a whole big save again for each change it holds, only the part the
+  change touched. First released as core 0.7.4.2.
+- An update is checked against GitHub's checksum.
+  Install update now refuses a download whose SHA-256 is not the one GitHub lists for it, before
+  anything is unpacked.
+
 ## 0.7.4 - 2026-12-24
 
 - A backup is restored into the folder it came from.
