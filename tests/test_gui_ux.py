@@ -372,6 +372,73 @@ def test_refresh_lists_the_vault_and_probes_the_game_in_the_worker(app, store_wo
     assert len(app.backup_tree.get_children("")) == 2 and "Game: closed" in app.status.get()
 
 
+@pytest.fixture
+def game_watch(app, monkeypatch):
+    """The game look, driven by the test: the window in front, a look due now."""
+    monkeypatch.setattr(app, "_in_front", lambda: True)
+    monkeypatch.setattr(app, "after", lambda ms, fn=None, *a: None)   # no next look queued
+    yield app
+    monkeypatch.undo()
+    app._game_asking = False
+    app._set_game(False)
+    app.update()
+
+
+def _look(app, running, monkeypatch) -> None:
+    """One look, its answer applied: the after() calls are run by hand."""
+    monkeypatch.setattr(safety, "is_game_running", lambda: running)
+    queued = []
+    monkeypatch.setattr(app, "after", lambda ms, fn=None, *a: queued.append(fn))
+    app._game_asked = 0.0
+    app._watch_game()
+    end = time.monotonic() + 5
+    while app._game_asking and time.monotonic() < end:
+        time.sleep(0.01)
+        due = [f for f in queued if f is not None and f != app._watch_game]
+        queued.clear()
+        for fn in due:
+            fn()
+    assert not app._game_asking
+    app.update()
+
+
+def test_the_read_only_bar_follows_the_game(game_watch, monkeypatch):
+    app = game_watch
+    _look(app, True, monkeypatch)
+    assert app.game_bar.winfo_manager() == "pack" and "Game: RUNNING" in app.status.get()
+    _look(app, False, monkeypatch)
+    assert not app.game_bar.winfo_manager() and "Game: closed" in app.status.get()
+    _look(app, None, monkeypatch)                     # cannot tell: read-only too
+    assert app.game_bar.winfo_manager() == "pack" and "Game: unknown" in app.status.get()
+
+
+def test_the_game_is_looked_for_off_the_window_thread(game_watch, monkeypatch):
+    app = game_watch
+    threads = []
+
+    def probe():
+        threads.append(threading.current_thread())
+        return False
+    monkeypatch.setattr(safety, "is_game_running", probe)
+    app._game_asked = 0.0
+    app._watch_game()
+    end = time.monotonic() + 5
+    while not threads and time.monotonic() < end:
+        time.sleep(0.01)
+    assert threads and threads[0] is not threading.main_thread()
+
+
+def test_a_listing_shows_the_bar_when_the_game_runs(app, store_world):
+    app.refresh()
+    settle(app)
+    stale_gen = app._refresh_gen
+    app._listing_ready(stale_gen, gui._Listing([], None, True, frozenset(), None))
+    try:
+        assert app.game_bar.winfo_manager() == "pack"
+    finally:
+        app._set_game(False)
+
+
 def test_a_slow_older_listing_never_overwrites_a_newer_one(app, store_world):
     app.refresh()
     stale = app._refresh_gen

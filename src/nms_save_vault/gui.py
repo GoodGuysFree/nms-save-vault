@@ -87,6 +87,10 @@ log = logging.getLogger(__name__)
 
 #: How often the window looks whether another app changed the vault (a few file stats).
 VAULT_WATCH_MS = 3000
+GAME_WATCH_MS = 4000          # how often the game is looked for while the window is in front
+GAME_IDLE_S = 20.0            # ... and while it is behind or minimized
+READ_ONLY_TEXT = ("Read-only mode: No Man's Sky is running (or the Vault cannot tell). "
+                  "Backups still work; restores and slot changes wait until you close the game.")
 
 @dataclass(frozen=True)
 class Column:
@@ -574,6 +578,8 @@ class App(tk.Tk):
         self.settings_window: SettingsWindow | None = None
         self._store_problem: str | None = None   # why the store could not be listed
         self._game_running: object = _CHECKING
+        self._game_asking = False            # a game look is on its thread
+        self._game_asked = 0.0               # when the last look started (monotonic)
         self._sources_shown = 0
         self._report: playtime.PlaytimeReport | None = None
         self._history_key: str | None = None  # the save file the backups are narrowed to
@@ -599,6 +605,7 @@ class App(tk.Tk):
         if scan_on_start:          # the organizer's first look, in the worker (D6 U12)
             self.after(200, self.organizer_view.rescan)
             self.after(VAULT_WATCH_MS, self._watch_vault)
+            self.after(GAME_WATCH_MS, self._watch_game)
         self.refresh()
         self.after(300, self._startup_dialogs)  # after the window is on screen
         # Sweep up after a previous update. Deliberately late: when this run *is* the
@@ -1218,6 +1225,10 @@ class App(tk.Tk):
         self.whats_new_button = ttk.Button(self.banner, text="What's new",
                                            command=self.open_update_notes)
         tip(self.whats_new_button, buttontips.WHATS_NEW)
+
+        # Shown while the game runs or cannot be checked (GGF 2026-12-29), as Savecraft does.
+        self.game_bar = ttk.Frame(self, style="Banner.TFrame", padding=pxs(8, 6))
+        ttk.Label(self.game_bar, text=READ_ONLY_TEXT, style="Banner.TLabel").pack(side=tk.LEFT)
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill=tk.BOTH, expand=True, pady=pxs(2, 0))
@@ -2095,7 +2106,7 @@ class App(tk.Tk):
     def _listing_ready(self, gen: int, result: _Listing) -> None:
         if gen != self._refresh_gen:
             return                                 # a newer refresh is on its way
-        self._game_running = result.running
+        self._set_game(result.running)
         self._pinned = result.pinned
         self._vault_bytes = result.size
         self._populate_backups(result.entries, result.problem)
@@ -2105,11 +2116,77 @@ class App(tk.Tk):
         if gen != self._refresh_gen:
             return
         log.error("the vault could not be listed", exc_info=exc)
-        self._game_running = None
+        if self._game_running is _CHECKING:
+            self._set_game(None)
         self._pinned = frozenset()
         self._vault_bytes = None
         self._populate_backups([], _plain_error(exc))
         self._show_status()
+
+    def _set_game(self, running: object) -> None:
+        """Whether the game runs, as last looked: the read-only bar shown while it runs or
+        cannot be told, hidden once it is closed. The status line follows (_show_status)."""
+        self._game_running = running
+        try:
+            if running is True or running is None:
+                if not self.game_bar.winfo_manager():
+                    self.game_bar.pack(side=tk.TOP, fill=tk.X, padx=px(6), pady=pxs(0, 4),
+                                       before=self.notebook)
+            elif self.game_bar.winfo_manager():
+                self.game_bar.pack_forget()
+        except tk.TclError:                        # the window is going
+            pass
+
+    def _in_front(self) -> bool:
+        """Whether the window is the one in use: shown, not minimized, with the keyboard."""
+        try:
+            return self.wm_state() == "normal" and self.focus_displayof() is not None
+        except (tk.TclError, KeyError):
+            return False
+
+    def _watch_game(self) -> None:
+        """Look for the game on a thread of its own, never on the window's (a Mac's look can
+        take a second), and never on the worker a long scan may hold: every GAME_WATCH_MS while
+        the window is in front, every GAME_IDLE_S behind it. The answer comes back through
+        after(). Only the bar and the status line follow it; the core still looks again at
+        the moment it writes."""
+        try:
+            self.after(GAME_WATCH_MS, self._watch_game)
+        except tk.TclError:
+            return
+        if self._game_asking or self._closing:
+            return
+        due = GAME_WATCH_MS / 1000 - 0.25 if self._in_front() else GAME_IDLE_S
+        if time.monotonic() - self._game_asked < due:
+            return
+        self._game_asking, self._game_asked = True, time.monotonic()
+        box: dict = {}
+
+        def ask() -> None:
+            try:
+                box["running"] = safety.is_game_running()
+            except Exception:  # noqa: BLE001 - cannot tell: shown as unknown
+                log.exception("whether the game runs could not be told")
+                box["running"] = None
+        thread = threading.Thread(target=ask, name="vault-game-check", daemon=True)
+        thread.start()
+
+        def landed() -> None:
+            if thread.is_alive():
+                try:
+                    self.after(50, landed)
+                except tk.TclError:
+                    pass
+                return
+            self._game_asking = False
+            running = box.get("running")
+            if running != self._game_running:
+                self._set_game(running)
+                self._show_status()
+        try:
+            self.after(50, landed)
+        except tk.TclError:
+            self._game_asking = False
 
     def _show_status(self) -> None:
         game = {True: "RUNNING (writes blocked)", False: "closed", None: "unknown",

@@ -7,6 +7,11 @@ a bullet add detail, and Help > Changelog shows it all. Releases before 0.5.0 ar
 
 ## Unreleased
 
+- A read-only bar shows while the game runs.
+  A bar above the tabs says the Vault is in read-only mode while No Man's Sky runs (or the
+  Vault cannot tell), and goes away when the game closes. Backups still work; restores and
+  slot changes wait. The game is looked for every few seconds, not only when the list is read.
+
 ## 0.7.5 - 2026-12-29
 
 - On a Mac, waiting for work no longer freezes.
